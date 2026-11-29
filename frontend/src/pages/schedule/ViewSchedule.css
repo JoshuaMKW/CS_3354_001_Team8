@@ -13,7 +13,14 @@
 .vs-task-status { text-align: right; font-size: 14px; }
 .vs-late { font-weight: 800; }
 
+.vs-share { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; scroll-margin-top: 16px; }
+.vs-share-form { display: flex; align-items: flex-end; gap: 10px; }
+.vs-share-form .field { flex: 1; }
+.vs-share-sub { margin-top: 14px; font-size: 16px; font-weight: 800; }
+.vs-share-close { margin-left: auto; }
+
 @media (max-width: 1099px) {
+  .vs-share { grid-template-columns: minmax(0, 1fr); }
   .vs-tasks .list li { grid-template-columns: minmax(0, 1fr) auto; }
   .vs-task-due, .vs-task-time { grid-column: 1; }
   .vs-task-status { grid-column: 2; grid-row: 1 / span 3; align-self: center; }

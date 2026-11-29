@@ -32,6 +32,8 @@ a.btn.vs-a.primary { color: var(--hot); }
   font-size: 13px; line-height: 1.15; color: var(--ink);
 }
 .vs-block:hover, .vs-block:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--hot); }
+div.vs-block { cursor: default; }
+div.vs-block:hover { box-shadow: none; }
 .vs-block .vs-when { display: block; margin-top: 1px; color: var(--quiet); font-size: 12px; }
 .vs-personal { font-size: 13px; }
 .vs-empty-note { margin-top: 8px; color: var(--quiet); font-size: 15px; }

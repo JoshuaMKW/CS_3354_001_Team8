@@ -5,6 +5,7 @@ import { useAuth } from '../../auth/AuthContext';
 import * as api from '../../api/client';
 import type { Course, Schedule, Task, TimeRange } from '../../api/types';
 import { browserUtcOffsetMinutes, formatDuration, formatWeekRange, localDay, toMinutes } from '../../lib/time';
+import { SharePanel } from './view/SharePanel';
 import { WeekCalendar } from './view/WeekCalendar';
 import {
   blockLink,
@@ -99,6 +100,7 @@ export default function ViewSchedule() {
           <>
             <Link className="btn vs-a" to="/schedule/create">Create schedule</Link>
             <Link className="btn vs-a" to="/schedule/edit">Edit schedule</Link>
+            <a className="btn vs-a" href="#share">Share</a>
             <button type="button" className="btn primary" onClick={() => void exportIcs()} disabled={exporting}>
               {exporting ? 'Exporting…' : 'Export .ics'}
             </button>
@@ -193,6 +195,8 @@ export default function ViewSchedule() {
             </ul>
           </section>
         )}
+
+        <SharePanel />
       </main>
     </Layout>
   );

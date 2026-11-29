@@ -223,6 +223,30 @@ export interface BlocksResponse {
   blocks: Block[];
 }
 
+/* ---------- Schedule sharing ---------- */
+
+/** A share the signed-in student created (POST and GET /api/schedule/shares). */
+export interface OwnedShare {
+  id: string;
+  createdAt: IsoUtc;
+  recipientId: string;
+  recipientEmail: string;
+}
+
+/** A share sent to the signed-in student (GET /api/schedule/shared-with-me). */
+export interface ReceivedShare {
+  id: string;
+  createdAt: IsoUtc;
+  ownerId: string;
+  ownerName: string;
+  viewEndpoint: string;
+}
+
+/** GET /api/schedule/shared-with-me/{shareId}: the owner's current blocks, read-only. */
+export interface SharedSchedule extends ReceivedShare {
+  blocks: PlannedBlock[];
+}
+
 /* ---------- Dashboard ---------- */
 
 export interface Dashboard {

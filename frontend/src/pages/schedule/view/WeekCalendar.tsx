@@ -1,7 +1,7 @@
 // Read-only week calendar in the Edit Schedule wireframe's look (.cal/.day/.hour/.slot/.block).
 // Rows are 5 minutes (4px) so a half hour is 24px, exactly like the wireframe's half-hour rows,
 // while blocks that start at 4:05 still land in the right place.
-import type { Block, Day, TimeRange } from '../../../api/types';
+import type { Day, PlannedBlock, TimeRange } from '../../../api/types';
 import { DAYS, formatHourLabel, formatRange12, toMinutes, weekDates } from '../../../lib/time';
 import { personalKey } from './shared';
 import './shared.css';
@@ -10,13 +10,14 @@ const STEP = 5; // minutes per grid row
 const ROWS_PER_HOUR = 60 / STEP;
 
 export interface WeekCalendarProps {
-  blocks: Block[];
+  blocks: PlannedBlock[];
   personal: TimeRange[];
   labels: Record<string, string>;
   weekStart?: string;
   utcOffsetMinutes: number;
   today?: Day;
-  onOpen(block: Block): void;
+  /** Omit for a read-only calendar (a schedule shared with you). */
+  onOpen?(block: PlannedBlock): void;
   /** Default 8 am to 8 pm; widened to fit the data. */
   minHour?: number;
   maxHour?: number;
@@ -86,17 +87,32 @@ export function WeekCalendar({
       ))}
       {blocks.map((b) => {
         const long = toMinutes(b.end) - toMinutes(b.start) >= 45;
-        return (
-          <button
-            key={`b${b.assignmentId}${b.day}${b.start}`}
-            type="button"
-            className="block study vs-block"
-            style={{ gridColumn: col(b.day), gridRowStart: row(b.start), gridRowEnd: row(b.end) }}
-            onClick={() => onOpen(b)}
-            aria-label={`${b.title}, ${b.day} ${formatRange12(b.start, b.end)}. Open in the editor`}
-          >
+        const key = `b${b.assignmentId}${b.day}${b.start}`;
+        const style = { gridColumn: col(b.day), gridRowStart: row(b.start), gridRowEnd: row(b.end) };
+        const label = `${b.title}, ${b.day} ${formatRange12(b.start, b.end)}`;
+        const body = (
+          <>
             {b.title}
             {long && <span className="vs-when">{formatRange12(b.start, b.end)}</span>}
+          </>
+        );
+        if (!onOpen) {
+          return (
+            <div key={key} className="block study vs-block" style={style} title={label}>
+              {body}
+            </div>
+          );
+        }
+        return (
+          <button
+            key={key}
+            type="button"
+            className="block study vs-block"
+            style={style}
+            onClick={() => onOpen(b)}
+            aria-label={`${label}. Open in the editor`}
+          >
+            {body}
           </button>
         );
       })}

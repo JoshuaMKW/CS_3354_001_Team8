@@ -20,13 +20,16 @@ import type {
   LoginRequest,
   MoveBlockRequest,
   NotificationSettings,
+  OwnedShare,
   Preferences,
   PreferencesResponse,
+  ReceivedShare,
   RegisterRequest,
   RemoveBlockRequest,
   SaveNotificationSettingsResponse,
   SavePreferencesResponse,
   Schedule,
+  SharedSchedule,
   Student,
   Task,
   TaskFilters,
@@ -298,6 +301,19 @@ export async function downloadScheduleIcs(filename = 'cramberry-schedule.ics'): 
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+/* ---------- Schedule sharing ---------- */
+
+export const shareSchedule = (email: string) =>
+  request<OwnedShare>('POST', '/api/schedule/shares', { body: { email } });
+export const listMyShares = async () =>
+  (await request<{ shares: OwnedShare[] }>('GET', '/api/schedule/shares')).shares;
+export const revokeShare = (id: string) =>
+  request<void>('DELETE', `/api/schedule/shares/${encodeURIComponent(id)}`);
+export const listSharedWithMe = async () =>
+  (await request<{ shares: ReceivedShare[] }>('GET', '/api/schedule/shared-with-me')).shares;
+export const getSharedSchedule = (id: string) =>
+  request<SharedSchedule>('GET', `/api/schedule/shared-with-me/${encodeURIComponent(id)}`);
 
 /* ---------- Dashboard ---------- */
 
