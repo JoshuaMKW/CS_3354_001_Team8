@@ -1,5 +1,7 @@
 #include "tasks/TaskRoutes.h"
 
+#include <algorithm>
+
 #include "common/Json.h"
 
 namespace cramberry {
@@ -22,6 +24,11 @@ bool readCourse(const Json::Value& body, CourseInput& input, std::string& error)
     if (body.isMember("name")) input.name = body["name"].asString();
     if (body.isMember("code")) input.code = body["code"].asString();
     if (body.isMember("term")) input.term = body["term"].asString();
+    if (body.isMember("meetings")) {
+        auto meetings = json::meetingsFromJson(body["meetings"], error);
+        if (!meetings) return false;
+        input.meetings = std::move(*meetings);
+    }
     return true;
 }
 
@@ -91,6 +98,7 @@ Json::Value toJson(const Course& course) {
     v["name"] = course.name;
     v["code"] = course.code;
     v["term"] = course.term;
+    v["meetings"] = json::toJson(course.meetings);
     return v;
 }
 
@@ -136,41 +144,51 @@ void registerTaskRoutes(drogon::HttpAppFramework& app, TaskController& tasks, co
                         }),
                         {Get});
 
+    // A course's meetings are blocked time for the planner, so adding, changing or deleting
+    // them re-plans the week like a preferences change does.
     app.registerHandler(
         "/api/courses",
-        guard([&tasks, courseJson](const http::HttpRequestPtr& req, const std::string& studentId) {
+        guard([&tasks, courseJson, notify](const http::HttpRequestPtr& req, const std::string& studentId) {
             const auto body = http::body(req);
             if (!body) return http::badBody();
             CourseInput input;
             std::string error;
             if (!readCourse(*body, input, error)) return http::error(drogon::k400BadRequest, error);
-            return http::respond(tasks.createCourse(studentId, input), courseJson, drogon::k201Created);
+            return notify(studentId,
+                          http::respond(tasks.createCourse(studentId, input), courseJson, drogon::k201Created),
+                          !input.meetings.empty());
         }),
         {Post});
 
     app.registerHandler(
         "/api/courses/{id}",
-        guard.withId([&tasks, courseJson](const http::HttpRequestPtr& req, const std::string& studentId,
-                                          const std::string& id) {
+        guard.withId([&tasks, courseJson, notify](const http::HttpRequestPtr& req, const std::string& studentId,
+                                                  const std::string& id) {
             const auto body = http::body(req);
             if (!body) return http::badBody();
             const auto all = tasks.listCourses(studentId);
             CourseInput input;
             for (const auto& c : all) {
-                if (c.id == id) input = {c.name, c.code, c.term};
+                if (c.id == id) input = {c.name, c.code, c.term, c.meetings};
             }
+            const auto before = input.meetings;
             std::string error;
             if (!readCourse(*body, input, error)) return http::error(drogon::k400BadRequest, error);
-            return http::respond(tasks.updateCourse(studentId, id, input), courseJson);
+            return notify(studentId, http::respond(tasks.updateCourse(studentId, id, input), courseJson),
+                          input.meetings != before);
         }),
         {Patch});
 
     app.registerHandler(
         "/api/courses/{id}",
-        guard.withId([&tasks](const http::HttpRequestPtr&, const std::string& studentId,
-                              const std::string& id) {
+        guard.withId([&tasks, notify](const http::HttpRequestPtr&, const std::string& studentId,
+                                      const std::string& id) {
+            const auto courses = tasks.listCourses(studentId);
+            const bool hadMeetings = std::any_of(courses.begin(), courses.end(), [&](const Course& c) {
+                return c.id == id && !c.meetings.empty();
+            });
             const auto outcome = tasks.deleteCourse(studentId, id);
-            return outcome ? http::noContent() : http::error(outcome.error());
+            return outcome ? notify(studentId, http::noContent(), hadMeetings) : http::error(outcome.error());
         }),
         {Delete});
 

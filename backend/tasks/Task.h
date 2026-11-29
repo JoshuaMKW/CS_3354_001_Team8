@@ -18,12 +18,26 @@ std::optional<TaskStatus> parseTaskStatus(std::string_view text);
 std::string toString(TaskType type);
 std::optional<TaskType> parseTaskType(std::string_view text);
 
+enum class MeetingKind { Lecture, Study };
+std::string toString(MeetingKind kind);
+std::optional<MeetingKind> parseMeetingKind(std::string_view text);
+
+// Weekly time the student has given to a course, in their local time: when the class meets,
+// or fixed study time for it. Planning treats it as blocked time.
+struct CourseMeeting {
+    TimeRange time;
+    MeetingKind kind = MeetingKind::Lecture;
+
+    bool operator==(const CourseMeeting&) const = default;
+};
+
 struct Course {
     std::string id;
     std::string studentId;
     std::string name;  // "Software Engineering"
     std::string code;  // "CS 3354"
     std::string term;  // "Fall 2026"
+    std::vector<CourseMeeting> meetings;
 };
 
 // Assignment in the UML class diagram, widened to cover exams and other academic tasks.

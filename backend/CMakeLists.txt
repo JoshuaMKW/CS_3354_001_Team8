@@ -104,6 +104,7 @@ if(CRAMBERRY_BUILD_SERVER AND Drogon_FOUND AND OpenSSL_FOUND)
 
     add_executable(cramberry_api_tests
         tests/test_api_support.cpp
+        tests/test_class_times.cpp
         tests/test_local_planner.cpp
         tests/test_repositories.cpp
         tests/test_tasks.cpp

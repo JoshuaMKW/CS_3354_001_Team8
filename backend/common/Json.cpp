@@ -213,6 +213,38 @@ std::optional<StudyBlock> studyBlockFromJson(const Json::Value& value, std::stri
     return block;
 }
 
+Json::Value toJson(const std::vector<CourseMeeting>& meetings) {
+    Json::Value list(Json::arrayValue);
+    for (const auto& m : meetings) {
+        Json::Value v = toJson(m.time);
+        v["kind"] = toString(m.kind);
+        list.append(v);
+    }
+    return list;
+}
+
+std::optional<std::vector<CourseMeeting>> meetingsFromJson(const Json::Value& value, std::string& error) {
+    if (!value.isArray()) {
+        error = "meetings must be a list";
+        return std::nullopt;
+    }
+    std::vector<CourseMeeting> meetings;
+    for (const auto& item : value) {
+        auto range = timeRangeFromJson(item, error);
+        if (!range) {
+            error = "meetings: " + error;
+            return std::nullopt;
+        }
+        const auto kind = item["kind"].isString() ? parseMeetingKind(item["kind"].asString()) : std::nullopt;
+        if (!kind) {
+            error = "meetings: kind must be lecture or study";
+            return std::nullopt;
+        }
+        meetings.push_back({*range, *kind});
+    }
+    return meetings;
+}
+
 Json::Value toJson(const StudyPreferences& prefs) {
     Json::Value v;
     v["studyHours"] = rangesToJson(prefs.studyHours);

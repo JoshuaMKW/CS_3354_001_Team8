@@ -54,6 +54,7 @@ public:
 private:
     Database(Kind kind, drogon::orm::DbClientPtr client);
     void migrate() const;
+    void addColumnIfMissing(const char* table, const char* column, const char* definition) const;
 
     Kind kind_;
     drogon::orm::DbClientPtr client_;

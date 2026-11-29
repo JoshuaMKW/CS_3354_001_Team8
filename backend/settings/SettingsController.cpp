@@ -2,14 +2,6 @@
 
 namespace cramberry {
 
-namespace {
-
-bool isValidRange(const TimeRange& r) {
-    return r.start >= 0 && r.end <= kMinutesPerDay && r.start < r.end;
-}
-
-}  // namespace
-
 SettingsController::SettingsController(ISettingsRepository& settings, IScheduleRepository& schedule,
                                        IScheduleRegenerator& regenerator)
     : settings_(settings), schedule_(schedule), regenerator_(regenerator) {}
@@ -29,10 +21,10 @@ std::optional<std::string> SettingsController::validate(const StudyPreferences& 
         return "Most study per day must be between 1 min and 24 hours";
     }
     for (const auto& r : prefs.studyHours) {
-        if (!isValidRange(r)) return "Study hours must end after they start";
+        if (!r.isValid()) return "Study hours must end after they start";
     }
     for (const auto& r : prefs.personalTime) {
-        if (!isValidRange(r)) return "Personal time must end after it starts";
+        if (!r.isValid()) return "Personal time must end after it starts";
     }
     return std::nullopt;
 }

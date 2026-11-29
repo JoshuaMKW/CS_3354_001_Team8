@@ -13,6 +13,7 @@ struct CourseInput {
     std::string name;
     std::string code;
     std::string term;
+    std::vector<CourseMeeting> meetings;
 };
 
 // UC-14 View Weekly Progress Report.
@@ -32,6 +33,7 @@ struct WeeklyReport {
 class TaskController {
 public:
     static constexpr int kMaxEstimateMinutes = 7 * 24 * 60;
+    static constexpr std::size_t kMaxMeetings = 21;
 
     explicit TaskController(ITaskRepository& tasks) : tasks_(tasks) {}
 

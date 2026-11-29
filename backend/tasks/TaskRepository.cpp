@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "common/Json.h"
+
 namespace cramberry {
 
 namespace {
@@ -10,10 +12,16 @@ constexpr const char* kTaskColumns =
     "id, student_id, course_id, title, notes, kind, due_at, estimated_minutes, priority, status, "
     "completed_at, created_at";
 
+constexpr const char* kCourseColumns = "id, student_id, name, code, term, meetings";
+
 Course toCourse(const drogon::orm::Row& row) {
+    std::string error;
+    const auto meetings = json::parse(row["meetings"].as<std::string>());
     return {row["id"].as<std::string>(), row["student_id"].as<std::string>(),
             row["name"].as<std::string>(), row["code"].as<std::string>(),
-            row["term"].as<std::string>()};
+            row["term"].as<std::string>(),
+            meetings ? json::meetingsFromJson(*meetings, error).value_or(std::vector<CourseMeeting>{})
+                     : std::vector<CourseMeeting>{}};
 }
 
 Task toTask(const drogon::orm::Row& row) {
@@ -38,10 +46,9 @@ Task toTask(const drogon::orm::Row& row) {
 
 std::vector<Course> SqlTaskRepository::listCourses(const std::string& studentId) const {
     std::vector<Course> courses;
-    for (const auto& row : db_.exec(
-             "SELECT id, student_id, name, code, term FROM courses WHERE student_id = $1 "
-             "ORDER BY code, name",
-             studentId)) {
+    for (const auto& row : db_.exec(std::string("SELECT ") + kCourseColumns +
+                                        " FROM courses WHERE student_id = $1 ORDER BY code, name",
+                                    studentId)) {
         courses.push_back(toCourse(row));
     }
     return courses;
@@ -49,19 +56,19 @@ std::vector<Course> SqlTaskRepository::listCourses(const std::string& studentId)
 
 std::optional<Course> SqlTaskRepository::findCourse(const std::string& studentId,
                                                     const std::string& id) const {
-    const auto rows = db_.exec(
-        "SELECT id, student_id, name, code, term FROM courses WHERE student_id = $1 AND id = $2",
-        studentId, id);
+    const auto rows = db_.exec(std::string("SELECT ") + kCourseColumns +
+                                   " FROM courses WHERE student_id = $1 AND id = $2",
+                               studentId, id);
     if (rows.empty()) return std::nullopt;
     return toCourse(rows[0]);
 }
 
 void SqlTaskRepository::saveCourse(const Course& c) {
     db_.exec(
-        "INSERT INTO courses (id, student_id, name, code, term) VALUES ($1, $2, $3, $4, $5) "
+        "INSERT INTO courses (id, student_id, name, code, term, meetings) VALUES ($1, $2, $3, $4, $5, $6) "
         "ON CONFLICT (id) DO UPDATE SET name = excluded.name, code = excluded.code, "
-        "term = excluded.term WHERE courses.student_id = excluded.student_id",
-        c.id, c.studentId, c.name, c.code, c.term);
+        "term = excluded.term, meetings = excluded.meetings WHERE courses.student_id = excluded.student_id",
+        c.id, c.studentId, c.name, c.code, c.term, json::write(json::toJson(c.meetings)));
 }
 
 bool SqlTaskRepository::deleteCourse(const std::string& studentId, const std::string& id) {

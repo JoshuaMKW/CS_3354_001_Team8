@@ -32,7 +32,8 @@ constexpr std::array kSchema = {
         student_id TEXT NOT NULL REFERENCES students(id) ON DELETE CASCADE,
         name TEXT NOT NULL,
         code TEXT NOT NULL DEFAULT '',
-        term TEXT NOT NULL DEFAULT ''))",
+        term TEXT NOT NULL DEFAULT '',
+        meetings TEXT NOT NULL DEFAULT '[]'))",
     R"(CREATE TABLE IF NOT EXISTS tasks (
         id TEXT PRIMARY KEY,
         student_id TEXT NOT NULL REFERENCES students(id) ON DELETE CASCADE,
@@ -153,6 +154,21 @@ std::shared_ptr<Database> Database::openInMemory() {
 void Database::migrate() const {
     for (const char* statement : kSchema) {
         exec(statement);
+    }
+    // Columns added after a table was first created. CREATE TABLE IF NOT EXISTS leaves an
+    // existing table as it is, so they are added in place; existing rows get the default.
+    addColumnIfMissing("courses", "meetings", "TEXT NOT NULL DEFAULT '[]'");
+}
+
+void Database::addColumnIfMissing(const char* table, const char* column, const char* definition) const {
+    const std::string add = std::string("ALTER TABLE ") + table + " ADD COLUMN ";
+    if (kind_ == Kind::Postgres) {
+        exec(add + "IF NOT EXISTS " + column + " " + definition);
+        return;
+    }
+    // SQLite has no ADD COLUMN IF NOT EXISTS.
+    if (exec("SELECT 1 FROM pragma_table_info($1) WHERE name = $2", std::string(table), std::string(column)).empty()) {
+        exec(add + column + " " + definition);
     }
 }
 

@@ -36,4 +36,14 @@ std::optional<TaskType> parseTaskType(std::string_view text) {
     return std::nullopt;
 }
 
+std::string toString(MeetingKind kind) {
+    return kind == MeetingKind::Study ? "study" : "lecture";
+}
+
+std::optional<MeetingKind> parseMeetingKind(std::string_view text) {
+    if (text == "lecture") return MeetingKind::Lecture;
+    if (text == "study") return MeetingKind::Study;
+    return std::nullopt;
+}
+
 }  // namespace cramberry

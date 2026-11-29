@@ -21,6 +21,8 @@ struct TimeRange {
     int end = 0;
 
     int length() const { return end - start; }
+    // Starts no earlier than midnight, ends by the next midnight (24:00), and has a length.
+    bool isValid() const { return start >= 0 && end <= kMinutesPerDay && start < end; }
     bool contains(const TimeRange& other) const {
         return day == other.day && start <= other.start && other.end <= end;
     }
