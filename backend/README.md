@@ -43,10 +43,18 @@ Without the vcpkg toolchain, CMake still builds and runs the use-case tests (`cr
 
 To connect to Supabase, also configure with `-DVCPKG_MANIFEST_FEATURES=supabase` (this builds libpq).
 
-Start the server:
+Start the server. It reads environment variables, not `backend/.env`, so load the file into the shell first. If you skip this, the server starts on SQLite with no AI, and `/api/health` reports `"ai": false`.
 
 ```bash
+cp backend/.env.example backend/.env      # once, then fill in the values
+set -a; . backend/.env; set +a
 backend/out/build/cramberry_server        # http://127.0.0.1:8080 (in backend/out/build/Debug/ with Visual Studio)
+```
+
+In PowerShell on Windows, load the file with:
+
+```powershell
+Get-Content backend/.env | Where-Object { $_ -match '^\s*[^#\s][^=]*=\s*\S' } | ForEach-Object { $k, $v = $_ -split '=', 2; Set-Item "env:$($k.Trim())" $v.Trim().Trim('"', "'") }
 ```
 
 | Environment variable | Default | Purpose |
