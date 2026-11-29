@@ -5,6 +5,7 @@ import { ApiError } from '../../api/client';
 import type { Block, Course, PreferencesResponse, Schedule, Task, UpdateTaskRequest } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
 import { Layout, PageHead } from '../../components/Layout';
+import { classBlocks, classKey, withClassTime } from '../../lib/classTimes';
 import { formatRange12, formatWeekRange, toHM, toMinutes, weekDates } from '../../lib/time';
 import { BlockPanel, type Draft } from './edit/BlockPanel';
 import { personalLabelFor, readPersonalLabels, whyText } from './edit/format';
@@ -159,14 +160,19 @@ export default function EditSchedule() {
   const selected = selectedKey ? blocks.find((b) => blockKey(b) === selectedKey) ?? null : null;
   const selectedTask = selected ? taskMap.get(selected.assignmentId) : undefined;
 
+  // Class times are blocked like personal time, as the server checks them.
   const ruleCtx = useCallback(
-    (d: Loaded = dataRef.current as Loaded): RuleContext => ({
-      prefs: d.prefs.preferences,
-      blocks: d.schedule.blocks,
-      tasks: new Map(d.tasks.map((t) => [t.id, t])),
-      weekStart: d.schedule.weekStart,
-      personalLabel: (r) => personalLabelFor(labels, r),
-    }),
+    (d: Loaded = dataRef.current as Loaded): RuleContext => {
+      const classes = classBlocks(d.courses);
+      const classLabels = new Map(classes.map((c) => [classKey(c), c.label]));
+      return {
+        prefs: withClassTime(d.prefs.preferences, classes),
+        blocks: d.schedule.blocks,
+        tasks: new Map(d.tasks.map((t) => [t.id, t])),
+        weekStart: d.schedule.weekStart,
+        personalLabel: (r) => classLabels.get(classKey(r)) ?? personalLabelFor(labels, r),
+      };
+    },
     [labels],
   );
 
@@ -704,18 +710,20 @@ export default function EditSchedule() {
   const week = weekDates(schedule.weekStart, schedule.utcOffsetMinutes);
   const shown: Slot | null = selected && draft ? draftSlot(draft) : null;
   const personal = prefs.preferences.personalTime.map((r) => ({ r, s: slotOf(r) }));
+  const classes = classBlocks(data.courses);
 
   // Default 8 am to 8 pm like the wireframe, widened to whatever the data needs.
   const spans: Slot[] = [
     ...blocks.map(slotOf),
     ...prefs.preferences.studyHours.map(slotOf),
     ...personal.map((p) => p.s),
+    ...classes.map(slotOf),
     ...(shown ? [shown] : []),
   ];
   const rangeStart = Math.min(8 * 60, ...spans.map((s) => Math.floor(s.start / 60) * 60));
   const rangeEnd = Math.min(1440, Math.max(20 * 60, ...spans.map((s) => Math.ceil(s.end / 60) * 60)));
 
-  // Stable order (study blocks, then personal time): moving the selected block's DOM node would
+  // Stable order (study blocks, then personal time, then classes): moving the selected block's DOM node would
   // drop its pointer capture mid-drag. .block.selected's z-index keeps it on top anyway.
   const calBlocks: CalBlock[] = [
     ...blocks.map((b): CalBlock => {
@@ -729,6 +737,12 @@ export default function EditSchedule() {
       title: personalLabelFor(labels, r),
       slot: s,
       kind: 'personal',
+    })),
+    ...classes.map((c): CalBlock => ({
+      key: `class|${c.courseId}|${c.day}|${c.start}`,
+      title: c.label,
+      slot: slotOf(c),
+      kind: 'class',
     })),
   ];
 
@@ -748,7 +762,7 @@ export default function EditSchedule() {
             <button type="button" className="btn small" aria-label="Next week" disabled
               title="Only this week's schedule is saved, so only this week can be edited.">&gt;</button>
             <div className="legend">
-              <span><i style={{ background: 'var(--ink)' }}></i>Class</span>
+              <span><i style={{ background: 'var(--ink)' }}></i>Class time</span>
               <span><i style={{ background: 'var(--pink)' }}></i>Study block</span>
               <span><i style={{ background: 'var(--hot)' }}></i>Selected</span>
               <span><i className="swatch-personal"></i>Personal time</span>

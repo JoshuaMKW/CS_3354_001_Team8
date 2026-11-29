@@ -2,6 +2,7 @@
 // Rows are 5 minutes (4px) so a half hour is 24px, exactly like the wireframe's half-hour rows,
 // while blocks that start at 4:05 still land in the right place.
 import type { Day, PlannedBlock, TimeRange } from '../../../api/types';
+import type { ClassBlock } from '../../../lib/classTimes';
 import { DAYS, formatHourLabel, formatRange12, toMinutes, weekDates } from '../../../lib/time';
 import { personalKey } from './shared';
 import './shared.css';
@@ -12,6 +13,8 @@ const ROWS_PER_HOUR = 60 / STEP;
 export interface WeekCalendarProps {
   blocks: PlannedBlock[];
   personal: TimeRange[];
+  /** Course class times, drawn as fixed blocks. They are edited on the course, not here. */
+  classes?: ClassBlock[];
   labels: Record<string, string>;
   weekStart?: string;
   utcOffsetMinutes: number;
@@ -26,6 +29,7 @@ export interface WeekCalendarProps {
 export function WeekCalendar({
   blocks,
   personal,
+  classes = [],
   labels,
   weekStart,
   utcOffsetMinutes,
@@ -36,7 +40,7 @@ export function WeekCalendar({
 }: WeekCalendarProps) {
   let first = minHour * 60;
   let last = maxHour * 60;
-  for (const r of [...blocks, ...personal]) {
+  for (const r of [...blocks, ...personal, ...classes]) {
     first = Math.min(first, toMinutes(r.start));
     last = Math.max(last, toMinutes(r.end));
   }
@@ -83,6 +87,17 @@ export function WeekCalendar({
           title={`${labels[personalKey(p)] ?? 'Personal time'}, ${formatRange12(p.start, p.end)}`}
         >
           {labels[personalKey(p)] ?? 'Personal time'}
+        </div>
+      ))}
+      {classes.map((c) => (
+        <div
+          key={`c${c.courseId}${c.day}${c.start}`}
+          className="block fixed vs-class"
+          style={{ gridColumn: col(c.day), gridRowStart: row(c.start), gridRowEnd: row(c.end) }}
+          title={`${c.label}, ${c.day} ${formatRange12(c.start, c.end)}. Change it on the course in Create Schedule.`}
+        >
+          {c.label}
+          {toMinutes(c.end) - toMinutes(c.start) >= 45 && <span className="vs-when">{formatRange12(c.start, c.end)}</span>}
         </div>
       ))}
       {blocks.map((b) => {

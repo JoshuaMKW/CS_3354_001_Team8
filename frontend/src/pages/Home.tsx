@@ -5,6 +5,7 @@ import { StudyTimer } from '../components/StudyTimer';
 import { useAuth } from '../auth/AuthContext';
 import * as api from '../api/client';
 import type { Course, Dashboard, Task, TaskStatus, WeeklyReport } from '../api/types';
+import { classBlocks } from '../lib/classTimes';
 import { browserUtcOffsetMinutes, currentWeekStart, formatDuration, formatRange12, toMinutes } from '../lib/time';
 import { Seg } from './schedule/view/controls';
 import {
@@ -107,6 +108,14 @@ export default function Home() {
     [t.courseId ? courseLabel(cmap.get(t.courseId)) : '', `due ${formatDue(t.dueAt, offset)}`].filter(Boolean).join(', ');
 
   const todayMinutes = (dash?.todaysBlocks ?? []).reduce((s, b) => s + toMinutes(b.end) - toMinutes(b.start), 0);
+  const todayList = useMemo(() => {
+    if (!dash) return [];
+    const classes = classBlocks(courses)
+      .filter((c) => c.day === dash.today)
+      .map((c) => ({ key: `c${c.courseId}${c.start}`, start: c.start, end: c.end, title: c.label, block: null }));
+    const study = dash.todaysBlocks.map((b) => ({ key: `${b.assignmentId}${b.start}`, start: b.start, end: b.end, title: b.title, block: b }));
+    return [...classes, ...study].sort((a, b) => toMinutes(a.start) - toMinutes(b.start));
+  }, [dash, courses]);
 
   return (
     <Layout>
@@ -147,14 +156,14 @@ export default function Home() {
         {dash && (
           <div className="hm-grid">
             <div className="stack">
-              <section className="panel" aria-label="Today's study blocks">
+              <section className="panel" aria-label="Today's plan">
                 <div className="rowhead">
-                  <h2>Today's study blocks</h2>
+                  <h2>Today's plan</h2>
                   {dash.todaysBlocks.length > 0 && (
                     <span className="req">{formatDuration(todayMinutes)} planned</span>
                   )}
                 </div>
-                {dash.todaysBlocks.length === 0 ? (
+                {todayList.length === 0 ? (
                   <p className="hm-empty">
                     Nothing planned for today.{' '}
                     <Link to="/schedule/create">Generate a schedule</Link> or{' '}
@@ -162,11 +171,15 @@ export default function Home() {
                   </p>
                 ) : (
                   <ul className="list hm-blocks">
-                    {dash.todaysBlocks.map((b) => (
-                      <li key={`${b.assignmentId}${b.start}`}>
-                        <span className="hm-when">{formatRange12(b.start, b.end)}</span>
-                        <span className="block study hm-chip">{b.title}</span>
-                        <Link to={blockLink(b)}>Open in editor</Link>
+                    {todayList.map((item) => (
+                      <li key={item.key}>
+                        <span className="hm-when">{formatRange12(item.start, item.end)}</span>
+                        <span className={`block ${item.block ? 'study' : 'fixed'} hm-chip`}>{item.title}</span>
+                        {item.block ? (
+                          <Link to={blockLink(item.block)}>Open in editor</Link>
+                        ) : (
+                          <Link to="/schedule/create">Edit class times</Link>
+                        )}
                       </li>
                     ))}
                   </ul>
