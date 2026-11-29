@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import * as api from '../../../api/client';
 import type { Course } from '../../../api/types';
+import { formatRange12 } from '../../../lib/time';
 import { errorMessage } from '../view/shared';
+import { ClassTimesEditor } from './ClassTimesEditor';
 
 interface Props {
   courses: Course[];
@@ -10,7 +12,7 @@ interface Props {
 
 const empty = { code: '', name: '', term: '' };
 
-/** Add / rename / delete courses (name, code, term). */
+/** Add / rename / delete courses (name, code, term) and set their weekly class times. */
 export function CoursesPanel({ courses, onChanged }: Props) {
   const [draft, setDraft] = useState(empty);
   const [addError, setAddError] = useState<string | null>(null);
@@ -20,6 +22,8 @@ export function CoursesPanel({ courses, onChanged }: Props) {
   const [editError, setEditError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [rowBusy, setRowBusy] = useState<string | null>(null);
+  const [timesFor, setTimesFor] = useState<string | null>(null);
+  const [timesSaved, setTimesSaved] = useState<string | null>(null);
 
   async function add(e: FormEvent) {
     e.preventDefault();
@@ -93,11 +97,21 @@ export function CoursesPanel({ courses, onChanged }: Props) {
                 {editError && <p className="errtext cs-full">{editError}</p>}
               </li>
             ) : (
-              <li key={c.id}>
-                <span>
-                  <strong className="cs-code">{c.code || c.name}</strong>
-                  {c.code && c.name ? ` ${c.name}` : ''}
-                  {c.term && <span className="muted">, {c.term}</span>}
+              <li key={c.id} className="cs-course">
+                <span className="cs-course-main">
+                  <span>
+                    <strong className="cs-code">{c.code || c.name}</strong>
+                    {c.code && c.name ? ` ${c.name}` : ''}
+                    {c.term && <span className="muted">, {c.term}</span>}
+                  </span>
+                  {c.meetings.length > 0 && (
+                    <span className="cs-times">
+                      {c.meetings.map((m) => `${m.day} ${formatRange12(m.start, m.end)} ${m.kind}`).join(', ')}
+                    </span>
+                  )}
+                  {timesSaved === c.id && (
+                    <span className="cs-times" role="status">Saved. Your plan keeps clear of these times.</span>
+                  )}
                 </span>
                 {confirmDelete === c.id ? (
                   <span className="cs-row-actions">
@@ -118,8 +132,30 @@ export function CoursesPanel({ courses, onChanged }: Props) {
                     >
                       Rename
                     </button>
+                    <button
+                      type="button"
+                      className="linkish"
+                      aria-expanded={timesFor === c.id}
+                      onClick={() => {
+                        setTimesFor(timesFor === c.id ? null : c.id);
+                        setTimesSaved(null);
+                      }}
+                    >
+                      Class times
+                    </button>
                     <button type="button" className="linkish" onClick={() => setConfirmDelete(c.id)}>Delete</button>
                   </span>
+                )}
+                {timesFor === c.id && (
+                  <ClassTimesEditor
+                    course={c}
+                    onCancel={() => setTimesFor(null)}
+                    onSaved={async () => {
+                      setTimesFor(null);
+                      setTimesSaved(c.id);
+                      await onChanged();
+                    }}
+                  />
                 )}
               </li>
             ),

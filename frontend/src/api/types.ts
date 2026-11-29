@@ -58,17 +58,28 @@ export interface UpdateMeRequest {
 
 /* ---------- Courses ---------- */
 
+/** A lecture meeting, or fixed study time the student gives the course. */
+export type MeetingKind = 'lecture' | 'study';
+
+/** Weekly, in the student's local time. The planner never schedules over it. */
+export interface CourseMeeting extends TimeRange {
+  kind: MeetingKind;
+}
+
 export interface Course {
   id: string;
   name: string;
   code: string;
   term: string;
+  meetings: CourseMeeting[];
 }
 
 export interface CourseInput {
   name?: string;
   code?: string;
   term?: string;
+  /** Replaces the whole list. */
+  meetings?: CourseMeeting[];
 }
 
 /* ---------- Tasks ---------- */

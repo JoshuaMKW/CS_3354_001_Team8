@@ -10,6 +10,14 @@
 .cs-course-fields { display: grid; grid-template-columns: 120px 1fr 130px; gap: 8px; flex: 1; }
 .cs-course-fields .input { margin-top: 0; }
 .cs-full { flex-basis: 100%; }
+.cs-courses li.cs-course { flex-wrap: wrap; gap: 6px 12px; }
+.cs-course-main { display: flex; flex-direction: column; min-width: 0; }
+.cs-times { color: var(--quiet); font-size: 14px; }
+.cs-meetings { padding: 8px 10px; background: var(--pink); border: 1.5px dashed var(--ink); border-radius: var(--wobble); }
+.cs-meetings .hint { margin: 0 0 6px; }
+.cs-meeting { display: grid; grid-template-columns: 80px 1fr 1fr 100px auto; gap: 8px; align-items: center; margin-bottom: 6px; }
+.cs-meeting .input { margin-top: 0; }
+.cs-meeting-actions { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .cs-course-add { display: grid; grid-template-columns: 130px 1fr 140px auto; gap: 10px; align-items: end; margin-top: 4px; }
 
 .cs-due { display: grid; grid-template-columns: 1fr 140px; gap: 8px; }
@@ -38,6 +46,7 @@
 }
 @media (max-width: 640px) {
   .cs-course-fields { grid-template-columns: 1fr; }
+  .cs-meeting { grid-template-columns: 1fr 1fr; }
   .cs-course-add { grid-template-columns: 1fr 1fr; }
   .cs-course-add > :nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
   .cs-tasks li { flex-wrap: wrap; gap: 6px 14px; }
