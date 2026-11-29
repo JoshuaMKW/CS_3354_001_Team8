@@ -62,7 +62,7 @@ std::vector<StudyBlock> ScheduleController::current(const std::string& studentId
 
 Outcome<std::vector<StudyBlock>> ScheduleController::moveBlock(const std::string& studentId,
                                                                const BlockMove& move, Timestamp now) {
-    const auto prefs = settings_.find(studentId);
+    const auto prefs = planningPreferences(settings_, tasks_, studentId);
     if (!prefs) return Error{ErrorCode::Unprocessable, "Set your study preferences first", {}};
     const auto weekOutcome = week(studentId, now);
     if (!weekOutcome) return weekOutcome.error();

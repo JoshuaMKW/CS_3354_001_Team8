@@ -34,6 +34,17 @@ PlanningWeek planningWeek(Timestamp now, int utcOffsetMinutes) {
     return {localMonday - utcOffsetMinutes, utcOffsetMinutes};
 }
 
+std::optional<StudyPreferences> planningPreferences(const ISettingsRepository& settings,
+                                                    const ITaskRepository& tasks,
+                                                    const std::string& studentId) {
+    auto prefs = settings.find(studentId);
+    if (!prefs) return std::nullopt;
+    for (const auto& course : tasks.listCourses(studentId)) {
+        for (const auto& meeting : course.meetings) prefs->personalTime.push_back(meeting.time);
+    }
+    return prefs;
+}
+
 StudyPreferences remainingStudyHours(const StudyPreferences& prefs, const PlanningWeek& week,
                                      Timestamp now) {
     StudyPreferences out = prefs;

@@ -60,7 +60,7 @@ AgentController::AgentController(const IUserRepository& users, const ITaskReposi
 
 Outcome<GeneratedPlan> AgentController::generate(const std::string& studentId,
                                                  std::optional<Day> onlyDay, Timestamp now) {
-    const auto prefs = settings_.find(studentId);
+    const auto prefs = planningPreferences(settings_, tasks_, studentId);
     if (!prefs) {
         return Error{ErrorCode::Unprocessable, "Set your study preferences before generating a schedule", {}};
     }

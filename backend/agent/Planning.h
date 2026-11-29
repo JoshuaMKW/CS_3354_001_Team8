@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "agent/Agent.h"
+#include "settings/SettingsRepository.h"
 #include "tasks/Task.h"
 
 namespace cramberry {
@@ -25,6 +26,14 @@ struct PlanningWeek {
 };
 
 PlanningWeek planningWeek(Timestamp now, int utcOffsetMinutes);
+
+// The preferences every plan and every block edit must follow: the student's saved study
+// preferences with each course's meetings added to personal time, so nothing is ever
+// scheduled over a class or a course's fixed study time. The saved preferences themselves
+// never contain the meetings. Nothing if the student hasn't saved preferences.
+std::optional<StudyPreferences> planningPreferences(const ISettingsRepository& settings,
+                                                    const ITaskRepository& tasks,
+                                                    const std::string& studentId);
 
 // The study hours still ahead of `now` this week: earlier days are dropped and a range
 // that has already started begins at the next 5-minute mark. Plans are built from these,

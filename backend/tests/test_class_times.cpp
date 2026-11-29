@@ -5,20 +5,32 @@
 
 #include <filesystem>
 
+#include "agent/AgentController.h"
 #include "common/Json.h"
+#include "schedule/ScheduleController.h"
 #include "tests/ApiFixture.h"
 
 namespace cramberry {
 namespace {
 
 using namespace cramberry::testing;
+using ::testing::Contains;
 using ::testing::ElementsAre;
 using ::testing::HasSubstr;
 using ::testing::IsEmpty;
+using ::testing::Not;
 
 const CourseMeeting kMonLecture{{Day::Mon, hm(16), hm(17, 15)}, MeetingKind::Lecture};
 const CourseMeeting kWedLecture{{Day::Wed, hm(16), hm(17, 15)}, MeetingKind::Lecture};
 const CourseMeeting kThuStudy{{Day::Thu, hm(16), hm(21)}, MeetingKind::Study};
+
+void expectClearOf(const std::vector<StudyBlock>& blocks, const std::vector<CourseMeeting>& meetings) {
+    for (const auto& b : blocks) {
+        for (const auto& m : meetings) {
+            EXPECT_FALSE(b.time.overlaps(m.time)) << toString(b.time) << " overlaps " << toString(m.time);
+        }
+    }
+}
 
 // ---------------------------------------------------------------- JSON and validation
 
@@ -112,6 +124,91 @@ TEST(ClassTimesMigration, AddsTheColumnToAnExistingCoursesTable) {
         }
     }
     std::filesystem::remove(path);
+}
+
+// ---------------------------------------------------------------- planning around class time
+
+class ClassTimePlanning : public ClassTimes {
+protected:
+    class ScriptedAi : public IAiClient {
+    public:
+        std::vector<StudyBlock> reply;
+        std::vector<StudyBlock> proposeSchedule(const StudyPreferences&, const std::vector<Assignment>&) override {
+            return reply;
+        }
+    };
+
+    ScriptedAi ai;
+    AgentController withAi{users, taskRepo, settings, schedules, agentRuns, &ai, nullptr};
+    AgentController localOnly{users, taskRepo, settings, schedules, agentRuns, nullptr, nullptr};
+    ScheduleController editor{schedules, settings, taskRepo, users};
+};
+
+TEST_F(ClassTimePlanning, LocalPlannerNeverPlacesABlockInClassTime) {
+    ASSERT_TRUE(settings.save(alice, weekdayEvenings()));  // Mon-Fri 16:00-21:00
+    const std::vector<CourseMeeting> meetings = {kMonLecture, kWedLecture, kThuStudy};
+    addCourse(alice, meetings);
+    addTask(alice, "Project report", kNow + 5 * kDay, 6 * 60);
+    addTask(alice, "Exam review", kNow + 3 * kDay, 4 * 60);
+
+    const auto plan = localOnly.generate(alice, std::nullopt, kNow);
+    ASSERT_TRUE(plan.ok()) << plan.error().message;
+    EXPECT_EQ(plan.value().engine, "local");
+    ASSERT_FALSE(plan.value().blocks.empty());
+    expectClearOf(plan.value().blocks, meetings);
+    expectClearOf(schedules.getActiveStudyItems(alice), meetings);
+
+    // The evening right after Monday's lecture is still used.
+    EXPECT_THAT(plan.value().blocks,
+                Contains(::testing::Field(&StudyBlock::time, ::testing::Field(&TimeRange::day, Day::Mon))));
+    EXPECT_THAT(settings.find(alice)->personalTime, IsEmpty()) << "class times are never written into preferences";
+}
+
+TEST_F(ClassTimePlanning, AiPlanThatOverlapsClassTimeIsRejected) {
+    ASSERT_TRUE(settings.save(alice, weekdayEvenings()));
+    addCourse(alice, {kMonLecture});
+    const auto essay = addTask(alice, "Essay", kNow + 2 * kDay, 60);
+    ai.reply = {{"Essay", essay.id, {Day::Mon, hm(16, 30), hm(17, 30)}}};  // during the lecture
+
+    const auto plan = withAi.generate(alice, std::nullopt, kNow);
+    ASSERT_TRUE(plan.ok()) << plan.error().message;
+    EXPECT_EQ(plan.value().engine, "local") << "the AI's answer is not saved";
+    EXPECT_THAT(plan.value().warnings, Contains(HasSubstr("overlaps")));
+    expectClearOf(schedules.getActiveStudyItems(alice), {kMonLecture});
+
+    // Without the course the same AI answer is fine, so the class time is what rejected it.
+    ASSERT_TRUE(tasks.deleteCourse(alice, tasks.listCourses(alice).at(0).id).ok());
+    const auto again = withAi.generate(alice, std::nullopt, kNow);
+    ASSERT_TRUE(again.ok());
+    EXPECT_EQ(again.value().engine, "gemini");
+}
+
+TEST_F(ClassTimePlanning, BlocksCannotBeMovedOntoClassTime) {
+    ASSERT_TRUE(settings.save(alice, weekdayEvenings()));
+    addCourse(alice, {kWedLecture});
+    const auto essay = addTask(alice, "Essay", kNow + 4 * kDay, 60);
+    const TimeRange monday{Day::Mon, hm(18), hm(19)};
+    schedules.replace(alice, {{"Essay", essay.id, monday}});
+
+    const auto onLecture = editor.moveBlock(alice, {essay.id, monday, {Day::Wed, hm(17), hm(18)}, ""}, kNow);
+    ASSERT_FALSE(onLecture.ok());
+    EXPECT_EQ(onLecture.error().code, ErrorCode::Unprocessable);
+    EXPECT_THAT(onLecture.error().details, Contains(HasSubstr("overlaps")));
+    EXPECT_EQ(schedules.getActiveStudyItems(alice).at(0).time, monday);
+
+    const auto afterLecture = editor.moveBlock(alice, {essay.id, monday, {Day::Wed, hm(17, 30), hm(18, 30)}, ""}, kNow);
+    EXPECT_TRUE(afterLecture.ok()) << afterLecture.error().message;
+}
+
+TEST_F(ClassTimePlanning, OtherStudentsClassTimesDoNotBlockYou) {
+    ASSERT_TRUE(settings.save(alice, weekdayEvenings()));
+    addCourse(bob, {kMonLecture});
+    const auto essay = addTask(alice, "Essay", kNow + 2 * kDay, 60);
+    ai.reply = {{"Essay", essay.id, {Day::Mon, hm(16), hm(17)}}};
+    const auto plan = withAi.generate(alice, std::nullopt, kNow);
+    ASSERT_TRUE(plan.ok());
+    EXPECT_THAT(plan.value().warnings, Not(Contains(HasSubstr("overlaps"))));
+    EXPECT_EQ(plan.value().engine, "gemini");
 }
 
 }  // namespace
