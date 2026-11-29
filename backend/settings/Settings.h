@@ -1,5 +1,6 @@
 #pragma once
 
+#include <string>
 #include <vector>
 
 #include "common/Time.h"
@@ -14,6 +15,10 @@ struct StudyPreferences {
     int sessionMinutes = 60;              // "Session length"
     int breakMinutes = 15;                // "Break after each session"
     std::vector<TimeRange> personalTime;  // blocked time, never scheduled
+    // What personalTime[i] is when it isn't the student's own personal time, such as
+    // "CS 3354 lecture" for a course's class time. Empty or missing means personal time.
+    // Filled in for planning only and never saved.
+    std::vector<std::string> personalTimeNames;
 
     bool operator==(const StudyPreferences&) const = default;
 };

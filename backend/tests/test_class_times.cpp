@@ -3,7 +3,9 @@
 
 #include <gmock/gmock.h>
 
+#include <chrono>
 #include <filesystem>
+#include <thread>
 
 #include "agent/AgentController.h"
 #include "common/Json.h"
@@ -102,14 +104,17 @@ TEST(ClassTimesMigration, AddsTheColumnToAnExistingCoursesTable) {
     std::filesystem::remove(path);
     data::DatabaseConfig config;
     config.sqlitePath = path;
+    // Each connection stays open until the test ends. Drogon closes a SQLite client on its
+    // own thread, and closing one and reopening the file right away crashed now and then.
+    std::vector<std::shared_ptr<data::Database>> connections;
     {
-        const auto db = data::Database::open(config);
+        const auto& db = connections.emplace_back(data::Database::open(config));
         db->exec("ALTER TABLE courses DROP COLUMN meetings");
         db->exec("INSERT INTO students (id, name, email, password_hash, created_at) VALUES ('s1', 'A', 'a@utd.edu', 'x', 0)");
         db->exec("INSERT INTO courses (id, student_id, name, code, term) VALUES ('c1', 's1', 'Algorithms', 'CS 4349', '')");
     }
     for (int open = 0; open < 2; ++open) {
-        const auto db = data::Database::open(config);
+        const auto& db = connections.emplace_back(data::Database::open(config));
         SqlTaskRepository repo(*db);
         const auto course = repo.findCourse("s1", "c1");
         ASSERT_TRUE(course);
@@ -123,6 +128,7 @@ TEST(ClassTimesMigration, AddsTheColumnToAnExistingCoursesTable) {
             EXPECT_THAT(course->meetings, ElementsAre(kMonLecture));
         }
     }
+    connections.clear();
     std::filesystem::remove(path);
 }
 
@@ -173,7 +179,7 @@ TEST_F(ClassTimePlanning, AiPlanThatOverlapsClassTimeIsRejected) {
     const auto plan = withAi.generate(alice, std::nullopt, kNow);
     ASSERT_TRUE(plan.ok()) << plan.error().message;
     EXPECT_EQ(plan.value().engine, "local") << "the AI's answer is not saved";
-    EXPECT_THAT(plan.value().warnings, Contains(HasSubstr("overlaps")));
+    EXPECT_THAT(plan.value().warnings, Contains(HasSubstr("overlaps CS 3354 lecture Mon 4:00 PM-5:15 PM")));
     expectClearOf(schedules.getActiveStudyItems(alice), {kMonLecture});
 
     // Without the course the same AI answer is fine, so the class time is what rejected it.
@@ -193,11 +199,69 @@ TEST_F(ClassTimePlanning, BlocksCannotBeMovedOntoClassTime) {
     const auto onLecture = editor.moveBlock(alice, {essay.id, monday, {Day::Wed, hm(17), hm(18)}, ""}, kNow);
     ASSERT_FALSE(onLecture.ok());
     EXPECT_EQ(onLecture.error().code, ErrorCode::Unprocessable);
-    EXPECT_THAT(onLecture.error().details, Contains(HasSubstr("overlaps")));
+    EXPECT_THAT(onLecture.error().details, Contains(HasSubstr("overlaps CS 3354 lecture")));
+    EXPECT_THAT(onLecture.error().details, Not(Contains(HasSubstr("personal time"))));
     EXPECT_EQ(schedules.getActiveStudyItems(alice).at(0).time, monday);
 
     const auto afterLecture = editor.moveBlock(alice, {essay.id, monday, {Day::Wed, hm(17, 30), hm(18, 30)}, ""}, kNow);
     EXPECT_TRUE(afterLecture.ok()) << afterLecture.error().message;
+}
+
+TEST_F(ClassTimePlanning, OverlapsNameTheKindOfClassTimeAndKeepPersonalTimeWording) {
+    auto prefs = weekdayEvenings();
+    prefs.personalTime = {{Day::Tue, hm(18), hm(19)}};
+    ASSERT_TRUE(settings.save(alice, prefs));
+    taskRepo.saveCourse({"c-math", alice, "Calculus", "", "", {kThuStudy}});  // no code: use the name
+    const auto essay = addTask(alice, "Essay", kNow + 4 * kDay, 60);
+    const TimeRange monday{Day::Mon, hm(18), hm(19)};
+    schedules.replace(alice, {{"Essay", essay.id, monday}});
+
+    const auto onStudy = editor.moveBlock(alice, {essay.id, monday, {Day::Thu, hm(17), hm(18)}, ""}, kNow);
+    ASSERT_FALSE(onStudy.ok());
+    EXPECT_THAT(onStudy.error().details, Contains(HasSubstr("overlaps Calculus study time")));
+
+    const auto onPersonal = editor.moveBlock(alice, {essay.id, monday, {Day::Tue, hm(18), hm(19)}, ""}, kNow);
+    ASSERT_FALSE(onPersonal.ok());
+    EXPECT_THAT(onPersonal.error().details, Contains(HasSubstr("overlaps personal time")));
+}
+
+TEST_F(ClassTimePlanning, BlocksOnANewClassTimeAreRemoved) {
+    ASSERT_TRUE(settings.save(alice, weekdayEvenings()));
+    const TimeRange onLecture{Day::Mon, hm(16, 30), hm(17, 30)};
+    const TimeRange tuesday{Day::Tue, hm(18), hm(19)};
+    schedules.replace(alice, {{"Essay", "t1", onLecture}, {"Lab", "t2", tuesday}});
+    schedules.replace(bob, {{"Essay", "t3", onLecture}});
+
+    EXPECT_EQ(localOnly.removeBlocksOnClassTime(alice), 0u) << "no class times yet";
+    addCourse(alice, {kMonLecture});
+    EXPECT_EQ(localOnly.removeBlocksOnClassTime(alice), 1u);
+    EXPECT_THAT(schedules.getActiveStudyItems(alice), ElementsAre(StudyBlock{"Lab", "t2", tuesday}));
+    EXPECT_EQ(schedules.getActiveStudyItems(bob).size(), 1u) << "other students keep their blocks";
+    EXPECT_EQ(localOnly.removeBlocksOnClassTime(alice), 0u);
+}
+
+// A re-plan that can't make a new plan (here: no tasks left to plan) still takes old blocks
+// off a class time the student just added, and says so.
+TEST_F(ClassTimePlanning, ReplanThatCannotPlanStillClearsClassTime) {
+    ASSERT_TRUE(settings.save(alice, weekdayEvenings()));
+    const TimeRange onLecture{Day::Mon, hm(16, 30), hm(17, 30)};
+    const TimeRange tuesday{Day::Tue, hm(18), hm(19)};
+    schedules.replace(alice, {{"Essay", "t1", onLecture}, {"Lab", "t2", tuesday}});
+    addCourse(alice, {kMonLecture});
+
+    trantor::ConcurrentTaskQueue queue(1, "test-replan");
+    BackgroundRegenerator regenerator(localOnly, queue);
+    const auto ticket = regenerator.request(alice);
+    auto status = regenerator.status(alice, ticket);
+    for (int i = 0; i < 500 && status.state == ReplanStatus::State::Pending; ++i) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        status = regenerator.status(alice, ticket);
+    }
+    queue.stop();
+
+    EXPECT_EQ(status.state, ReplanStatus::State::Skipped);
+    EXPECT_THAT(status.details, Contains("Removed 1 study block that now overlaps class time."));
+    EXPECT_THAT(schedules.getActiveStudyItems(alice), ElementsAre(StudyBlock{"Lab", "t2", tuesday}));
 }
 
 TEST_F(ClassTimePlanning, OtherStudentsClassTimesDoNotBlockYou) {

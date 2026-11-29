@@ -2,6 +2,7 @@
 
 #include <trantor/utils/Logger.h>
 
+#include <algorithm>
 #include <map>
 
 #include "agent/NKStudyScheduleService.h"
@@ -157,6 +158,21 @@ std::vector<GenerationRun> AgentController::history(const std::string& studentId
     return runs_.recent(studentId, 20);
 }
 
+std::size_t AgentController::removeBlocksOnClassTime(const std::string& studentId) {
+    std::vector<TimeRange> classTimes;
+    for (const auto& course : tasks_.listCourses(studentId)) {
+        for (const auto& meeting : course.meetings) classTimes.push_back(meeting.time);
+    }
+    if (classTimes.empty()) return 0;
+    auto blocks = schedules_.getActiveStudyItems(studentId);
+    const auto removed = std::erase_if(blocks, [&](const StudyBlock& b) {
+        return std::any_of(classTimes.begin(), classTimes.end(),
+                           [&](const TimeRange& t) { return t.overlaps(b.time); });
+    });
+    if (removed > 0) schedules_.replace(studentId, std::move(blocks));
+    return removed;
+}
+
 std::string toString(ReplanStatus::State state) {
     switch (state) {
         case ReplanStatus::State::Pending: return "pending";
@@ -214,6 +230,20 @@ void BackgroundRegenerator::run(const std::string& studentId) {
             outcome.state = ReplanStatus::State::Failed;
             outcome.message = "The planner couldn't re-plan your week.";
             LOG_ERROR << "Background re-plan failed: " << e.what();
+        }
+        // A plan that was made never overlaps a class. Without one, the old blocks stay,
+        // so take off any that a newly added class time now covers.
+        if (outcome.state != ReplanStatus::State::Done) {
+            try {
+                if (const auto removed = agent_.removeBlocksOnClassTime(studentId)) {
+                    outcome.details.push_back("Removed " + std::to_string(removed) +
+                                              (removed == 1 ? " study block that now overlaps"
+                                                            : " study blocks that now overlap") +
+                                              " class time.");
+                }
+            } catch (const std::exception& e) {
+                LOG_ERROR << "Removing blocks on class time failed: " << e.what();
+            }
         }
 
         std::lock_guard lock(mutex_);

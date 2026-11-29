@@ -39,8 +39,14 @@ std::optional<StudyPreferences> planningPreferences(const ISettingsRepository& s
                                                     const std::string& studentId) {
     auto prefs = settings.find(studentId);
     if (!prefs) return std::nullopt;
+    prefs->personalTimeNames.resize(prefs->personalTime.size());
     for (const auto& course : tasks.listCourses(studentId)) {
-        for (const auto& meeting : course.meetings) prefs->personalTime.push_back(meeting.time);
+        const std::string label = course.code.empty() ? course.name : course.code;
+        for (const auto& meeting : course.meetings) {
+            prefs->personalTime.push_back(meeting.time);
+            prefs->personalTimeNames.push_back(
+                label + (meeting.kind == MeetingKind::Lecture ? " lecture" : " study time"));
+        }
     }
     return prefs;
 }

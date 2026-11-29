@@ -41,6 +41,10 @@ public:
                                     Timestamp now);
     Outcome<std::string> chat(const std::string& studentId, const std::string& message, Timestamp now);
     std::vector<GenerationRun> history(const std::string& studentId) const;
+    // Deletes saved study blocks that overlap any course's class time, so a class added
+    // after a plan was made never has a block on it, even when no new plan fits.
+    // Returns how many were deleted.
+    std::size_t removeBlocksOnClassTime(const std::string& studentId);
 
     bool aiConfigured() const { return gemini_ != nullptr; }
 

@@ -30,10 +30,13 @@ std::vector<std::string> findPreferenceViolations(const std::vector<StudyBlock>&
         if (!insideStudyHours) {
             violations.push_back(describe(b) + " is outside study hours");
         }
-        for (const auto& personal : prefs.personalTime) {
-            if (personal.overlaps(b.time)) {
-                violations.push_back(describe(b) + " overlaps personal time " + toString(personal));
-            }
+        for (std::size_t i = 0; i < prefs.personalTime.size(); ++i) {
+            const auto& personal = prefs.personalTime[i];
+            if (!personal.overlaps(b.time)) continue;
+            const bool named = i < prefs.personalTimeNames.size() && !prefs.personalTimeNames[i].empty();
+            violations.push_back(describe(b) + " overlaps " +
+                                 (named ? prefs.personalTimeNames[i] : "personal time") + " " +
+                                 toString(personal));
         }
         if (b.time.length() > prefs.sessionMinutes) {
             violations.push_back(describe(b) + " is longer than the " +
