@@ -207,8 +207,21 @@ Permanently deletes the account and everything that belongs to it, in one transa
 ### Course object
 
 ```json
-{"id": "5adeab54-…", "name": "Software Engineering", "code": "CS 3354", "term": "Fall 2026"}
+{
+  "id": "5adeab54-…",
+  "name": "Software Engineering",
+  "code": "CS 3354",
+  "term": "Fall 2026",
+  "meetings": [
+    {"day": "Mon", "start": "10:00", "end": "11:15", "kind": "lecture"},
+    {"day": "Thu", "start": "14:00", "end": "16:00", "kind": "study"}
+  ]
+}
 ```
+
+`meetings` is the time the student has given to the course each week, in their local time: when the class meets (`"lecture"`) or fixed study time for it (`"study"`). `day`, `start` and `end` work as in [study preferences](#study-preferences). It defaults to `[]`.
+
+Class times are blocked time for planning. Generation, the AI answer check and [moving a block](#patch-apischeduleblocks) treat every course's meetings as personal time, so no study block is ever placed over them. They are not copied into the saved preferences, and `GET /api/settings/preferences` doesn't include them.
 
 ### `GET /api/courses`
 
@@ -216,17 +229,19 @@ Permanently deletes the account and everything that belongs to it, in one transa
 
 ### `POST /api/courses`
 
-Body: `{"name"?: string, "code"?: string, "term"?: string}`.
+Body: `{"name"?: string, "code"?: string, "term"?: string, "meetings"?: [ …meeting… ]}`.
 - At least one of `name` or `code` is required.
 - Length limits: name 120, code 30, term 30 characters.
+- At most 21 meetings. Each must end after it starts (`"24:00"` is allowed as an end).
+- Creating a course with meetings re-plans the week (see [automatic re-planning](#tasks)).
 
 **201 Created**: the Course object.
 
-**Errors:** `400`.
+**Errors:** `400`, e.g. `"Class time must end after it starts"`, `"meetings: kind must be lecture or study"` or `"meetings: day must be one of Mon, Tue, Wed, Thu, Fri, Sat, Sun"`.
 
 ### `PATCH /api/courses/{id}`
 
-Body: any of `name`, `code`, `term`. Fields you leave out keep their current values.
+Body: any of `name`, `code`, `term`, `meetings`. Fields you leave out keep their current values. `meetings` replaces the whole list. When the meetings change, the week is re-planned in the background and the response carries an `X-Replan-Ticket` header, as for task changes. Blocks that now collide with a class get moved.
 
 **200 OK**: the updated Course object.
 
@@ -234,7 +249,7 @@ Body: any of `name`, `code`, `term`. Fields you leave out keep their current val
 
 ### `DELETE /api/courses/{id}`
 
-Deletes the course. Its tasks are kept, with `courseId` set to `null`.
+Deletes the course. Its tasks are kept, with `courseId` set to `null`. If it had meetings, the week is re-planned.
 
 **204 No Content**
 
@@ -335,7 +350,7 @@ Body: `{"status": "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED"}`.
 
 **Errors:** `404`.
 
-> **Automatic re-planning.** After a task is created or deleted, or changed in a way the planner uses (its title, due time or estimate, or whether it is completed), the server rebuilds the student's schedule in the background. Changing notes, course, priority, type, or between `NOT_STARTED` and `IN_PROGRESS` doesn't re-plan. A rebuild works the same as calling `POST /api/agent/generate`. If several changes arrive while a rebuild is already waiting or running, they share one rebuild, and a student never has two rebuilds running at once. The response carries an `X-Replan-Ticket` header; pass it to [`GET /api/agent/replans/{ticket}`](#get-apiagentreplansticket) to find out when that rebuild is done or why it was skipped. Start the server with `CRAMBERRY_AUTO_REPLAN=0` to turn this off (no header is sent then). Note that a rebuild replaces any manual block moves.
+> **Automatic re-planning.** After a task is created or deleted, or changed in a way the planner uses (its title, due time or estimate, or whether it is completed), or a course's meetings change, the server rebuilds the student's schedule in the background. Changing notes, course, priority, type, or between `NOT_STARTED` and `IN_PROGRESS` doesn't re-plan. A rebuild works the same as calling `POST /api/agent/generate`. If several changes arrive while a rebuild is already waiting or running, they share one rebuild, and a student never has two rebuilds running at once. The response carries an `X-Replan-Ticket` header; pass it to [`GET /api/agent/replans/{ticket}`](#get-apiagentreplansticket) to find out when that rebuild is done or why it was skipped. Start the server with `CRAMBERRY_AUTO_REPLAN=0` to turn this off (no header is sent then). Note that a rebuild replaces any manual block moves.
 
 ---
 
@@ -445,8 +460,8 @@ Body (optional): `{"day": "Wed"}`. When `day` is given, only that day's study ho
 - Tasks already overdue, or due after this week ends, are treated as due at the end of Sunday, so they get time wherever it fits.
 
 **How the plan is made:**
-1. If `OPENROUTER_API_KEY` (default model Claude Haiku 5.5) or `GEMINI_API_KEY` is set, the AI model proposes a plan. The server sends it the open study slots (one session each, spaced by the break, clear of personal time and within the daily maximum), and the AI picks slots and assigns tasks to them.
-2. The proposal is checked against the preferences: inside study hours, no personal time, session length, daily maximum, breaks, every task scheduled before it's due, and no overlaps.
+1. If `OPENROUTER_API_KEY` (default model Claude Haiku 5.5) or `GEMINI_API_KEY` is set, the AI model proposes a plan. The server sends it the open study slots (one session each, spaced by the break, clear of personal time and class times and within the daily maximum), and the AI picks slots and assigns tasks to them.
+2. The proposal is checked against the preferences: inside study hours, no personal time or class time, session length, daily maximum, breaks, every task scheduled before it's due, and no overlaps.
 3. If the AI isn't configured, fails, or breaks a rule, the built-in local planner (earliest deadline first) is used instead. The reasons are listed in `warnings`.
 4. Only a plan that passes every check is saved. Every attempt is recorded (see `GET /api/agent/runs`).
 
@@ -576,7 +591,7 @@ Moves one block, and optionally renames it.
 ```
 
 - `from` must match exactly one current block for that task.
-- The whole schedule must still follow the study preferences after the move.
+- The whole schedule must still follow the study preferences after the move, and no block may overlap a course's class times.
 - Every block must still end before its task is due. Deadlines are read the same way as in [generation](#post-apiagentgenerate): a task that is already overdue, or due after this week ends, counts as due at the end of Sunday. So blocks planned for an overdue task never block a move, while moving a block past a task's real due time later this week is rejected.
 
 **200 OK**: `{"blocks": [ …Block… ]}`, the full updated schedule.
