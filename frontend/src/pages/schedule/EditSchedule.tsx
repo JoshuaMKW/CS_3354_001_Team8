@@ -5,7 +5,8 @@ import { ApiError } from '../../api/client';
 import type { Block, Course, PreferencesResponse, Schedule, Task, UpdateTaskRequest } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
 import { Layout, PageHead } from '../../components/Layout';
-import { classBlocks, classKey, withClassTime } from '../../lib/classTimes';
+import { CalendarLegend } from '../../components/CalendarLegend';
+import { classKey, withClassTime } from '../../lib/classTimes';
 import { formatRange12, formatWeekRange, toHM, toMinutes, weekDates } from '../../lib/time';
 import { BlockPanel, type Draft } from './edit/BlockPanel';
 import { personalLabelFor, readPersonalLabels, whyText } from './edit/format';
@@ -163,7 +164,7 @@ export default function EditSchedule() {
   // Class times are blocked like personal time, as the server checks them.
   const ruleCtx = useCallback(
     (d: Loaded = dataRef.current as Loaded): RuleContext => {
-      const classes = classBlocks(d.courses);
+      const classes = d.schedule.classes;
       const classLabels = new Map(classes.map((c) => [classKey(c), c.label]));
       return {
         prefs: withClassTime(d.prefs.preferences, classes),
@@ -710,7 +711,7 @@ export default function EditSchedule() {
   const week = weekDates(schedule.weekStart, schedule.utcOffsetMinutes);
   const shown: Slot | null = selected && draft ? draftSlot(draft) : null;
   const personal = prefs.preferences.personalTime.map((r) => ({ r, s: slotOf(r) }));
-  const classes = classBlocks(data.courses);
+  const classes = schedule.classes;
 
   // Default 8 am to 8 pm like the wireframe, widened to whatever the data needs.
   const spans: Slot[] = [
@@ -739,10 +740,11 @@ export default function EditSchedule() {
       kind: 'personal',
     })),
     ...classes.map((c): CalBlock => ({
-      key: `class|${c.courseId}|${c.day}|${c.start}`,
+      key: `class|${c.courseId}|${c.kind}|${c.day}|${c.start}|${c.end}`,
       title: c.label,
       slot: slotOf(c),
       kind: 'class',
+      meeting: c.kind,
     })),
   ];
 
@@ -761,12 +763,7 @@ export default function EditSchedule() {
             <strong>{formatWeekRange(schedule.weekStart, schedule.utcOffsetMinutes)}</strong>
             <button type="button" className="btn small" aria-label="Next week" disabled
               title="Only this week's schedule is saved, so only this week can be edited.">&gt;</button>
-            <div className="legend">
-              <span><i style={{ background: 'var(--ink)' }}></i>Class time</span>
-              <span><i style={{ background: 'var(--pink)' }}></i>Study block</span>
-              <span><i style={{ background: 'var(--hot)' }}></i>Selected</span>
-              <span><i className="swatch-personal"></i>Personal time</span>
-            </div>
+            <CalendarLegend selected />
           </div>
           <WeekCalendar
             blocks={calBlocks}

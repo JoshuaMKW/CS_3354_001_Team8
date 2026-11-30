@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import * as api from '../../../api/client';
 import type { OwnedShare, ReceivedShare, SharedSchedule } from '../../../api/types';
+import { CalendarLegend } from '../../../components/CalendarLegend';
 import { formatDuration, toMinutes } from '../../../lib/time';
 import { WeekCalendar } from './WeekCalendar';
 import { errorMessage } from './shared';
@@ -97,7 +98,7 @@ export function SharePanel() {
           <div className="rowhead">
             <h2>Share your schedule</h2>
           </div>
-          <p className="hint">Classmates you share with see this week's study blocks, read-only.</p>
+          <p className="hint">Classmates you share with see this week's study blocks and class times, read-only.</p>
           <form className="vs-share-form" onSubmit={(e) => void share(e)}>
             <div className="field">
               <label htmlFor="vs-share-email">Classmate's email</label>
@@ -174,11 +175,18 @@ export function SharePanel() {
               Read-only. {opened.blocks.length} {opened.blocks.length === 1 ? 'block' : 'blocks'},{' '}
               {formatDuration(openedMinutes)} of study
             </span>
+            <CalendarLegend personal={false} />
             <button type="button" className="btn small vs-share-close" onClick={() => setOpened(null)}>
               Close
             </button>
           </div>
-          <WeekCalendar blocks={opened.blocks} personal={[]} labels={{}} utcOffsetMinutes={0} />
+          <WeekCalendar
+            blocks={opened.blocks}
+            classes={opened.classes}
+            personal={[]}
+            labels={{}}
+            utcOffsetMinutes={0}
+          />
           {opened.blocks.length === 0 && <p className="vs-empty-note">No study blocks on this schedule yet.</p>}
         </section>
       )}

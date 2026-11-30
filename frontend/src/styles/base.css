@@ -123,13 +123,14 @@ textarea.input { resize: none; }
 .hour { grid-column: 1; grid-row-end: span 2; padding: 0 5px; font-size: 13px; color: var(--quiet); border-top: 1px solid var(--line); }
 .slot { grid-row-end: span 2; border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
 .block { z-index: 1; margin: 1px 3px; padding: 2px 5px; overflow: hidden; font-size: 13px; line-height: 1.15; border: 1.5px solid var(--ink); border-radius: 6px; }
-.block.fixed { background: var(--ink); color: #fff; }
+/* Class times, on blocks and legend swatches alike (never .study: that's the pink planner block). */
+.class-lecture { background: var(--ink); color: #fff; }
+.class-study, .legend i.class-study { background: #fff; color: var(--ink); border: 2px dashed var(--ink); }
 .block.study { background: var(--pink); }
 .block.personal { background: repeating-linear-gradient(45deg, #fff, #fff 4px, var(--hatch) 4px, var(--hatch) 7px); }
 .block.selected { z-index: 2; margin-left: 26px; background: var(--hot); border: 3px solid var(--ink); position: relative; }
 .handle { position: absolute; left: 50%; width: 24px; height: 7px; margin-left: -12px; background: #fff; border: 1.5px solid var(--ink); }
 .handle.top { top: -5px; } .handle.bottom { bottom: -5px; }
-.block.fixed.clash { margin-right: 26px; }
 
 .check { display: flex; gap: 7px; align-items: flex-start; margin-top: 10px; font-size: 15px; }
 .box { flex: none; width: 16px; height: 16px; margin-top: 2px; border: 2px solid var(--ink); text-align: center; line-height: 11px; }
@@ -145,6 +146,7 @@ textarea.input { resize: none; }
 .paint .tool { padding: 3px 11px; border: 2px solid var(--ink); border-radius: var(--wobble); }
 .paint .tool.on { box-shadow: 0 0 0 3px var(--hot); }
 .swatch-study { background: var(--pink); }
+.swatch-selected { background: var(--hot); }
 .swatch-personal { background: repeating-linear-gradient(45deg, #fff, #fff 4px, var(--hatch) 4px, var(--hatch) 7px); }
 
 /*

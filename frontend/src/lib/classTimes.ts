@@ -1,7 +1,7 @@
 // Course class times (lectures and fixed study time) on the calendars and in the edit rules.
 // Type-only imports, so `node --test` can load this file directly.
 
-import type { Course, CourseMeeting, Day, MeetingKind, Preferences, TimeRange } from '../api/types';
+import type { CourseMeeting, Day, MeetingKind, Preferences, TimeRange } from '../api/types';
 
 const DAYS: readonly Day[] = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -10,30 +10,36 @@ export const KIND_OPTIONS: { value: MeetingKind; label: string }[] = [
   { value: 'study', label: 'Study' },
 ];
 
-const kindLabel = (k: MeetingKind) => KIND_OPTIONS.find((o) => o.value === k)?.label ?? k;
+/**
+ * How each kind of class time is drawn. `swatch` is also a class on the block, so the legend and
+ * the calendars can't drift apart. Never `study`: .block.study is the pink planner block.
+ */
+export const CLASS_KIND: Record<MeetingKind, { block: string; swatch: string; legend: string }> = {
+  lecture: { block: 'block class-lecture', swatch: 'class-lecture', legend: 'Lecture' },
+  study: { block: 'block class-study', swatch: 'class-study', legend: 'Fixed study time' },
+};
+
+export interface LegendItem {
+  swatch: string;
+  label: string;
+}
+
+/** The calendar legend: class kinds, then study blocks, the selected block (Edit) and personal time. */
+export function legendItems({ selected = false, personal = true }: { selected?: boolean; personal?: boolean } = {}): LegendItem[] {
+  return [
+    ...KIND_OPTIONS.map((k) => ({ swatch: CLASS_KIND[k.value].swatch, label: CLASS_KIND[k.value].legend })),
+    { swatch: 'swatch-study', label: 'Study block' },
+    ...(selected ? [{ swatch: 'swatch-selected', label: 'Selected' }] : []),
+    ...(personal ? [{ swatch: 'swatch-personal', label: 'Personal time' }] : []),
+  ];
+}
 
 function minutes(hm: string): number {
   const m = /^(\d{1,2}):(\d{2})$/.exec(hm.trim());
   return m ? Number(m[1]) * 60 + Number(m[2]) : NaN;
 }
 
-/** One course meeting as the calendars draw it. */
-export interface ClassBlock extends CourseMeeting {
-  courseId: string;
-  /** "CS 3354 · Lecture" */
-  label: string;
-}
-
 export const classKey = (r: TimeRange) => `${r.day}|${r.start}|${r.end}`;
-
-/** Every course's meetings, by day and then start time. */
-export function classBlocks(courses: Course[]): ClassBlock[] {
-  return courses
-    .flatMap((c) =>
-      c.meetings.map((m) => ({ ...m, courseId: c.id, label: `${c.code || c.name} · ${kindLabel(m.kind)}` })),
-    )
-    .sort((a, b) => DAYS.indexOf(a.day) - DAYS.indexOf(b.day) || minutes(a.start) - minutes(b.start));
-}
 
 /** The preferences the planner applies: class times count as personal time, as on the server. */
 export function withClassTime(prefs: Preferences, classes: TimeRange[]): Preferences {

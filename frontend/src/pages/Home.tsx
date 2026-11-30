@@ -5,7 +5,7 @@ import { StudyTimer } from '../components/StudyTimer';
 import { useAuth } from '../auth/AuthContext';
 import * as api from '../api/client';
 import type { Course, Dashboard, Task, TaskStatus, WeeklyReport } from '../api/types';
-import { classBlocks } from '../lib/classTimes';
+import { CLASS_KIND } from '../lib/classTimes';
 import { browserUtcOffsetMinutes, currentWeekStart, formatDuration, formatRange12, toMinutes } from '../lib/time';
 import { Seg } from './schedule/view/controls';
 import {
@@ -110,12 +110,26 @@ export default function Home() {
   const todayMinutes = (dash?.todaysBlocks ?? []).reduce((s, b) => s + toMinutes(b.end) - toMinutes(b.start), 0);
   const todayList = useMemo(() => {
     if (!dash) return [];
-    const classes = classBlocks(courses)
+    const classes = dash.classes
       .filter((c) => c.day === dash.today)
-      .map((c) => ({ key: `c${c.courseId}${c.start}`, start: c.start, end: c.end, title: c.label, block: null }));
-    const study = dash.todaysBlocks.map((b) => ({ key: `${b.assignmentId}${b.start}`, start: b.start, end: b.end, title: b.title, block: b }));
+      .map((c) => ({
+        key: `c${c.courseId}|${c.kind}|${c.start}|${c.end}`,
+        start: c.start,
+        end: c.end,
+        title: c.label,
+        chip: CLASS_KIND[c.kind].block,
+        block: null,
+      }));
+    const study = dash.todaysBlocks.map((b) => ({
+      key: `${b.assignmentId}${b.start}`,
+      start: b.start,
+      end: b.end,
+      title: b.title,
+      chip: 'block study',
+      block: b,
+    }));
     return [...classes, ...study].sort((a, b) => toMinutes(a.start) - toMinutes(b.start));
-  }, [dash, courses]);
+  }, [dash]);
 
   return (
     <Layout>
@@ -174,7 +188,7 @@ export default function Home() {
                     {todayList.map((item) => (
                       <li key={item.key}>
                         <span className="hm-when">{formatRange12(item.start, item.end)}</span>
-                        <span className={`block ${item.block ? 'study' : 'fixed'} hm-chip`}>{item.title}</span>
+                        <span className={`${item.chip} hm-chip`}>{item.title}</span>
                         {item.block ? (
                           <Link to={blockLink(item.block)}>Open in editor</Link>
                         ) : (

@@ -4,16 +4,16 @@
 // positions stay exact; times off the 5-minute grid get a sub-row margin offset.
 
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+import type { MeetingKind } from '../../../api/types';
+import { CLASS_KIND } from '../../../lib/classTimes';
 import { DAYS, formatHourLabel, formatRange12 } from '../../../lib/time';
 import type { Slot } from './rules';
 
-export interface CalBlock {
-  key: string;
-  title: string;
-  slot: Slot;
-  /** personal and class blocks are fixed: they can't be selected or dragged. */
-  kind: 'study' | 'selected' | 'personal' | 'class';
-}
+/** personal and class blocks are fixed: they can't be selected or dragged. */
+export type CalBlock = { key: string; title: string; slot: Slot } & (
+  | { kind: 'study' | 'selected' | 'personal' }
+  | { kind: 'class'; meeting: MeetingKind }
+);
 
 type Mode = 'move' | 'top' | 'bottom';
 
@@ -199,10 +199,17 @@ export function WeekCalendar({ blocks, rangeStart, rangeEnd, locked, ariaLabel, 
       {blocks.map((b) => {
         const slot = drag && drag.key === b.key ? drag.preview : b.slot;
         const time = `${b.slot.day} ${formatRange12(slot.start, slot.end)}`;
-        if (b.kind === 'personal' || b.kind === 'class') {
+        if (b.kind === 'class') {
           return (
-            <div key={b.key} className={`block ${b.kind === 'class' ? 'fixed' : 'personal'}`} style={placement(slot)}
-              title={`${b.title}, ${time}${b.kind === 'class' ? '. Change it on the course in Create Schedule.' : ''}`}>
+            <div key={b.key} className={CLASS_KIND[b.meeting].block} style={placement(slot)}
+              title={`${b.title}, ${time}. Change it on the course in Create Schedule.`}>
+              {b.title}
+            </div>
+          );
+        }
+        if (b.kind === 'personal') {
+          return (
+            <div key={b.key} className="block personal" style={placement(slot)} title={`${b.title}, ${time}`}>
               {b.title}
             </div>
           );

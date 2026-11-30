@@ -1,8 +1,8 @@
 // Read-only week calendar in the Edit Schedule wireframe's look (.cal/.day/.hour/.slot/.block).
 // Rows are 5 minutes (4px) so a half hour is 24px, exactly like the wireframe's half-hour rows,
 // while blocks that start at 4:05 still land in the right place.
-import type { Day, PlannedBlock, TimeRange } from '../../../api/types';
-import type { ClassBlock } from '../../../lib/classTimes';
+import type { ClassTime, Day, PlannedBlock, TimeRange } from '../../../api/types';
+import { CLASS_KIND } from '../../../lib/classTimes';
 import { DAYS, formatHourLabel, formatRange12, toMinutes, weekDates } from '../../../lib/time';
 import { personalKey } from './shared';
 import './shared.css';
@@ -13,8 +13,8 @@ const ROWS_PER_HOUR = 60 / STEP;
 export interface WeekCalendarProps {
   blocks: PlannedBlock[];
   personal: TimeRange[];
-  /** Course class times, drawn as fixed blocks. They are edited on the course, not here. */
-  classes?: ClassBlock[];
+  /** Course class times, drawn by kind. They are edited on the course, not here. */
+  classes?: ClassTime[];
   labels: Record<string, string>;
   weekStart?: string;
   utcOffsetMinutes: number;
@@ -91,8 +91,8 @@ export function WeekCalendar({
       ))}
       {classes.map((c) => (
         <div
-          key={`c${c.courseId}${c.day}${c.start}`}
-          className="block fixed vs-class"
+          key={`c${c.courseId}|${c.kind}|${c.day}|${c.start}|${c.end}`}
+          className={`${CLASS_KIND[c.kind].block} vs-class`}
           style={{ gridColumn: col(c.day), gridRowStart: row(c.start), gridRowEnd: row(c.end) }}
           title={`${c.label}, ${c.day} ${formatRange12(c.start, c.end)}. Change it on the course in Create Schedule.`}
         >

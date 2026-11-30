@@ -66,6 +66,12 @@ export interface CourseMeeting extends TimeRange {
   kind: MeetingKind;
 }
 
+/** One course meeting as the server labels it ("CS 3354 lecture"), on every calendar payload. */
+export interface ClassTime extends CourseMeeting {
+  courseId: string;
+  label: string;
+}
+
 export interface Course {
   id: string;
   name: string;
@@ -217,6 +223,8 @@ export interface Schedule {
   weekStart: IsoUtc;
   utcOffsetMinutes: number;
   blocks: Block[];
+  /** Every course's class times, sorted by day and time. */
+  classes: ClassTime[];
 }
 
 export interface MoveBlockRequest {
@@ -256,6 +264,8 @@ export interface ReceivedShare {
 /** GET /api/schedule/shared-with-me/{shareId}: the owner's current blocks, read-only. */
 export interface SharedSchedule extends ReceivedShare {
   blocks: PlannedBlock[];
+  /** The owner's class times, read live from their courses. */
+  classes: ClassTime[];
 }
 
 /* ---------- Dashboard ---------- */
@@ -266,6 +276,8 @@ export interface Dashboard {
   hasPreferences: boolean;
   todaysBlocks: Block[];
   schedule: Block[];
+  /** The whole week's class times; Home shows today's. */
+  classes: ClassTime[];
   upcoming: Task[];
   overdue: Task[];
   counts: { notStarted: number; inProgress: number; completedThisWeek: number };

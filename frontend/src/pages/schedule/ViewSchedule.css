@@ -18,6 +18,7 @@
 .vs-share-form .field { flex: 1; }
 .vs-share-sub { margin-top: 14px; font-size: 16px; font-weight: 800; }
 .vs-share-close { margin-left: auto; }
+.legend + .vs-share-close { margin-left: 0; }
 
 @media (max-width: 1099px) {
   .vs-share { grid-template-columns: minmax(0, 1fr); }

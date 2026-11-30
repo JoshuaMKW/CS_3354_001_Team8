@@ -4,7 +4,7 @@ import { Layout, PageHead } from '../../components/Layout';
 import { useAuth } from '../../auth/AuthContext';
 import * as api from '../../api/client';
 import type { Course, Schedule, Task, TimeRange } from '../../api/types';
-import { classBlocks } from '../../lib/classTimes';
+import { CalendarLegend } from '../../components/CalendarLegend';
 import { browserUtcOffsetMinutes, formatDuration, formatWeekRange, localDay, toMinutes } from '../../lib/time';
 import { SharePanel } from './view/SharePanel';
 import { WeekCalendar } from './view/WeekCalendar';
@@ -75,7 +75,6 @@ export default function ViewSchedule() {
   }, [data]);
 
   const courses = useMemo(() => courseMap(data?.courses ?? []), [data]);
-  const classes = useMemo(() => classBlocks(data?.courses ?? []), [data]);
 
   async function exportIcs() {
     setExporting(true);
@@ -130,17 +129,13 @@ export default function ViewSchedule() {
                 {blocks.length} {blocks.length === 1 ? 'block' : 'blocks'}, {formatDuration(totalMinutes)} of study
               </span>
             )}
-            <div className="legend">
-              <span><i style={{ background: 'var(--ink)' }} />Class time</span>
-              <span><i style={{ background: 'var(--pink)' }} />Study block</span>
-              <span><i className="swatch-personal" />Personal time</span>
-            </div>
+            <CalendarLegend />
           </div>
           {data ? (
             <WeekCalendar
               blocks={blocks}
               personal={data.personal}
-              classes={classes}
+              classes={data.schedule.classes}
               labels={labels}
               weekStart={data.schedule.weekStart}
               utcOffsetMinutes={offset}

@@ -38,4 +38,5 @@ div.vs-block:hover { box-shadow: none; }
 .vs-personal { font-size: 13px; }
 .vs-class { font-size: 13px; line-height: 1.15; }
 .vs-class .vs-when { display: block; margin-top: 1px; color: var(--pink); font-size: 12px; }
+.vs-class.class-study .vs-when { color: var(--quiet); }
 .vs-empty-note { margin-top: 8px; color: var(--quiet); font-size: 15px; }
