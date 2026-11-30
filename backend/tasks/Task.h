@@ -24,6 +24,7 @@ struct Course {
     std::string name;  // "Software Engineering"
     std::string code;  // "CS 3354"
     std::string term;  // "Fall 2026"
+    std::vector<TimeRange> meetingTimes;
 };
 
 // Assignment in the UML class diagram, widened to cover exams and other academic tasks.

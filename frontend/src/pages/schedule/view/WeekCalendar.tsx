@@ -1,10 +1,11 @@
 // Read-only week calendar in the Edit Schedule wireframe's look (.cal/.day/.hour/.slot/.block).
 // Rows are 5 minutes (4px) so a half hour is 24px, exactly like the wireframe's half-hour rows,
 // while blocks that start at 4:05 still land in the right place.
-import type { Block, Day, TimeRange } from '../../../api/types';
+import type { Block, Course, Day, TimeRange } from '../../../api/types';
 import { DAYS, formatHourLabel, formatRange12, toMinutes, weekDates } from '../../../lib/time';
 import { personalKey } from './shared';
 import './shared.css';
+
 
 const STEP = 5; // minutes per grid row
 const ROWS_PER_HOUR = 60 / STEP;
@@ -12,6 +13,7 @@ const ROWS_PER_HOUR = 60 / STEP;
 export interface WeekCalendarProps {
   blocks: Block[];
   personal: TimeRange[];
+  courses: Course[];
   labels: Record<string, string>;
   weekStart?: string;
   utcOffsetMinutes: number;
@@ -25,6 +27,7 @@ export interface WeekCalendarProps {
 export function WeekCalendar({
   blocks,
   personal,
+  courses,
   labels,
   weekStart,
   utcOffsetMinutes,
@@ -33,12 +36,23 @@ export function WeekCalendar({
   minHour = 8,
   maxHour = 20,
 }: WeekCalendarProps) {
+    const meetings = courses.flatMap((course) =>
+        course.meetingTimes.map((meeting, index) => ({
+            key: `${course.id}-${index}`,
+            course,
+            meeting,
+        })),
+    );
   let first = minHour * 60;
   let last = maxHour * 60;
   for (const r of [...blocks, ...personal]) {
     first = Math.min(first, toMinutes(r.start));
     last = Math.max(last, toMinutes(r.end));
-  }
+    }
+    for (const { meeting } of meetings) {
+        first = Math.min(first, toMinutes(meeting.start));
+        last = Math.max(last, toMinutes(meeting.end));
+    }
   const startHour = Math.floor(first / 60);
   const endHour = Math.min(24, Math.ceil(last / 60));
   const hours = Array.from({ length: endHour - startHour }, (_, i) => startHour + i);
@@ -84,6 +98,20 @@ export function WeekCalendar({
           {labels[personalKey(p)] ?? 'Personal time'}
         </div>
       ))}
+{meetings.map(({ key, course, meeting }) => (
+        <div
+    key= {`course-${key}`}
+className = "block vs-course-meeting"
+style = {{
+    gridColumn: col(meeting.day),
+        gridRowStart: row(meeting.start),
+            gridRowEnd: row(meeting.end),
+    }}
+title = {`${course.code || course.name}, ${meeting.day} ${formatRange12(meeting.start, meeting.end)}`}
+  >
+{ course.code || course.name }
+    </div>
+))}
       {blocks.map((b) => {
         const long = toMinutes(b.end) - toMinutes(b.start) >= 45;
         return (

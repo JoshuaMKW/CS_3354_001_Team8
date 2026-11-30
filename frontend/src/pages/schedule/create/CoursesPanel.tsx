@@ -1,14 +1,123 @@
 import { useState, type FormEvent } from 'react';
 import * as api from '../../../api/client';
-import type { Course } from '../../../api/types';
+import type { Course, Day, TimeRange } from '../../../api/types';
 import { errorMessage } from '../view/shared';
+
+interface MeetingDraft {
+    id: string; // Used by React to identify the row; don't send it to the API.
+    day: Day;
+    start: string;
+    end: string;
+}
+
+interface CourseDraft {
+    code: string;
+    name: string;
+    term: string;
+    meetingTimes: MeetingDraft[];
+}
 
 interface Props {
   courses: Course[];
   onChanged(): Promise<void> | void;
 }
 
-const empty = { code: '', name: '', term: '' };
+const DAYS: Day[] = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+interface MeetingTimesEditorProps {
+    meetingTimes: MeetingDraft[];
+    onChange(meetingTimes: MeetingDraft[]): void;
+}
+
+function MeetingTimesEditor({ meetingTimes, onChange }: MeetingTimesEditorProps) {
+    function addMeeting() {
+        onChange([
+            ...meetingTimes,
+            { id: crypto.randomUUID(), day: 'Mon', start: '', end: '' },
+        ]);
+    }
+
+    function updateMeeting(id: string, changes: Partial<MeetingDraft>) {
+        onChange(
+            meetingTimes.map((meeting) =>
+                meeting.id === id ? { ...meeting, ...changes } : meeting,
+            ),
+        );
+    }
+
+    function removeMeeting(id: string) {
+        onChange(meetingTimes.filter((meeting) => meeting.id !== id));
+    }
+
+    return (
+        <fieldset className= "cs-meetings" >
+        <legend>Weekly meeting times </legend>
+
+    {
+        meetingTimes.map((meeting) => (
+            <div className= "cs-meeting-row" key = { meeting.id } >
+            <label>
+            Day
+            < select
+              value = { meeting.day }
+              onChange = {(e) => updateMeeting(meeting.id, { day: e.target.value as Day })}
+            >
+    { DAYS.map((day) => <option key={ day } value = { day } > { day } </option>) }
+        </select>
+        </label>
+
+        <label>
+    Start
+        < input
+    type = "time"
+    value = { meeting.start }
+    onChange = {(e) => updateMeeting(meeting.id, { start: e.target.value })
+}
+            />
+    </label>
+
+    <label>
+End
+    < input
+type = "time"
+value = { meeting.end }
+onChange = {(e) => updateMeeting(meeting.id, { end: e.target.value })}
+            />
+    </label>
+
+    < button type = "button" onClick = {() => removeMeeting(meeting.id)}>
+        Remove
+        </button>
+        </div>
+      ))}
+
+<button type="button" onClick = { addMeeting } > Add meeting time </button>
+    </fieldset>
+  );
+}
+
+const empty: CourseDraft = {
+    code: '',
+    name: '',
+    term: '',
+    meetingTimes: [],
+};
+function validateMeetings(meetings: MeetingDraft[]): string | null {
+    for (let i = 0; i < meetings.length; i++) {
+        const meeting = meetings[i];
+
+        if (!meeting.start || !meeting.end) {
+            return `Meeting time ${i + 1}: enter both a start and end time.`;
+        }
+
+        // The time inputs use zero-padded HH:MM, so this comparison works.
+        if (meeting.start >= meeting.end) {
+            return `Meeting time ${i + 1}: the end time must be later than the start time.`;
+        }
+    }
+
+    return null;
+}
 
 /** Add / rename / delete courses (name, code, term). */
 export function CoursesPanel({ courses, onChanged }: Props) {
@@ -27,10 +136,20 @@ export function CoursesPanel({ courses, onChanged }: Props) {
     if (!draft.code.trim() && !draft.name.trim()) {
       setAddError('Give the course a code or a name.');
       return;
+      }
+    const meetingError = validateMeetings(draft.meetingTimes);
+    if (meetingError) {
+      setAddError(meetingError);
+      return;
     }
     setAdding(true);
-    try {
-      await api.createCourse({ code: draft.code.trim(), name: draft.name.trim(), term: draft.term.trim() });
+      try {
+          const meetingTimes: TimeRange[] = draft.meetingTimes.map(({ day, start, end }) => ({
+              day,
+              start,
+              end,
+          }));
+      await api.createCourse({ code: draft.code.trim(), name: draft.name.trim(), term: draft.term.trim(), meetingTimes });
       setDraft(empty);
       await onChanged();
     } catch (err) {
@@ -41,10 +160,20 @@ export function CoursesPanel({ courses, onChanged }: Props) {
   }
 
   async function save(id: string) {
-    setEditError(null);
-    setRowBusy(id);
-    try {
-      await api.updateCourse(id, { code: edit.code.trim(), name: edit.name.trim(), term: edit.term.trim() });
+      setEditError(null);
+      const meetingError = validateMeetings(edit.meetingTimes);
+      if (meetingError) {
+          setEditError(meetingError);
+          return;
+      }
+      setRowBusy(id);
+      try {
+          const meetingTimes: TimeRange[] = edit.meetingTimes.map(({ day, start, end }) => ({
+              day,
+              start,
+              end,
+          }));
+      await api.updateCourse(id, { code: edit.code.trim(), name: edit.name.trim(), term: edit.term.trim(), meetingTimes });
       setEditing(null);
       await onChanged();
     } catch (err) {
@@ -83,7 +212,13 @@ export function CoursesPanel({ courses, onChanged }: Props) {
                   <input className="input" aria-label="Course code" value={edit.code} onChange={(e) => setEdit({ ...edit, code: e.target.value })} />
                   <input className="input" aria-label="Course name" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />
                   <input className="input" aria-label="Term" value={edit.term} onChange={(e) => setEdit({ ...edit, term: e.target.value })} />
-                </div>
+                      </div>
+                    < MeetingTimesEditor
+                meetingTimes = { edit.meetingTimes }
+                onChange = {(meetingTimes) =>
+                setEdit((current) => ({ ...current, meetingTimes }))
+                  }
+                />
                 <span className="cs-row-actions">
                   <button type="button" className="btn small" onClick={() => setEditing(null)}>Cancel</button>
                   <button type="button" className="btn small primary" disabled={rowBusy === c.id} onClick={() => void save(c.id)}>
@@ -112,11 +247,19 @@ export function CoursesPanel({ courses, onChanged }: Props) {
                       className="linkish"
                       onClick={() => {
                         setEditing(c.id);
-                        setEdit({ code: c.code, name: c.name, term: c.term });
+    setEdit({
+        code: c.code,
+        name: c.name,
+        term: c.term,
+        meetingTimes: (c.meetingTimes ?? []).map((meeting) => ({
+            ...meeting,
+            id: crypto.randomUUID(),
+        })),
+    });
                         setEditError(null);
                       }}
                     >
-                      Rename
+                      Edit
                     </button>
                     <button type="button" className="linkish" onClick={() => setConfirmDelete(c.id)}>Delete</button>
                   </span>
@@ -138,7 +281,13 @@ export function CoursesPanel({ courses, onChanged }: Props) {
         <div className="field">
           <label htmlFor="cs-c-term">Term</label>
           <input id="cs-c-term" className="input" placeholder="Fall 2026" value={draft.term} onChange={(e) => setDraft({ ...draft, term: e.target.value })} />
-        </div>
+              </div>
+                < MeetingTimesEditor
+                meetingTimes = { draft.meetingTimes }
+                onChange = {(meetingTimes) =>
+                setDraft((current) => ({ ...current, meetingTimes }))
+                  }
+                />
         <button type="submit" className="btn" disabled={adding}>{adding ? 'Adding…' : 'Add course'}</button>
       </form>
       {addError && <p className="errtext" role="alert">{addError}</p>}

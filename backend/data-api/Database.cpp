@@ -32,7 +32,8 @@ constexpr std::array kSchema = {
         student_id TEXT NOT NULL REFERENCES students(id) ON DELETE CASCADE,
         name TEXT NOT NULL,
         code TEXT NOT NULL DEFAULT '',
-        term TEXT NOT NULL DEFAULT ''))",
+        term TEXT NOT NULL DEFAULT '',
+        meeting_times TEXT NOT NULL DEFAULT '[]'))",
     R"(CREATE TABLE IF NOT EXISTS tasks (
         id TEXT PRIMARY KEY,
         student_id TEXT NOT NULL REFERENCES students(id) ON DELETE CASCADE,
@@ -153,6 +154,27 @@ std::shared_ptr<Database> Database::openInMemory() {
 void Database::migrate() const {
     for (const char* statement : kSchema) {
         exec(statement);
+    }
+    bool hasMeetingTimes = false;
+
+    if (kind_ == Kind::Sqlite) {
+        for (const auto& row : exec("PRAGMA table_info(courses)")) {
+            if (row["name"].as<std::string>() == "meeting_times") {
+                hasMeetingTimes = true;
+                break;
+            }
+        }
+    }
+    else {
+        const auto columns = exec(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_schema = current_schema() "
+            "AND table_name = 'courses' AND column_name = 'meeting_times'");
+        hasMeetingTimes = !columns.empty();
+    }
+
+    if (!hasMeetingTimes) {
+        exec("ALTER TABLE courses ADD COLUMN meeting_times TEXT NOT NULL DEFAULT '[]'");
     }
 }
 

@@ -34,4 +34,9 @@ a.btn.vs-a.primary { color: var(--hot); }
 .vs-block:hover, .vs-block:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--hot); }
 .vs-block .vs-when { display: block; margin-top: 1px; color: var(--quiet); font-size: 12px; }
 .vs-personal { font-size: 13px; }
+.vs-course-meeting {
+    background: var(--deep);
+    color: #fff;
+    font-size: 13px;
+}
 .vs-empty-note { margin-top: 8px; color: var(--quiet); font-size: 15px; }
