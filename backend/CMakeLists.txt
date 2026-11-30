@@ -10,9 +10,6 @@ option(CRAMBERRY_BUILD_SERVER "Build the Drogon REST API server (needs Drogon, e
 add_library(cramberry_backend
     tasks/RMTaskController.cpp
     agent/Agent.cpp
-    agent/ScheduleGenerationService.cpp
-    api/SchedulingRequestController.cpp
-    api/StudentDataController.cpp
     agent/NKStudyScheduleService.cpp
     notifications/NotificationController.cpp
     notifications/ReminderScheduler.cpp
@@ -32,14 +29,7 @@ FetchContent_Declare(
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE
 )
 set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)  # needed for MSVC
-# nlohmann/json parses Gemini's JSON reply in UC-12 Validate AI Response (AA).
-FetchContent_Declare(
-    nlohmann_json
-    URL https://github.com/nlohmann/json/releases/download/v3.11.3/json.tar.xz
-    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
-)
-FetchContent_MakeAvailable(googletest nlohmann_json)
-target_link_libraries(cramberry_backend PRIVATE nlohmann_json::nlohmann_json)
+FetchContent_MakeAvailable(googletest)
 
 enable_testing()
 include(GoogleTest)
@@ -48,7 +38,6 @@ add_executable(cramberry_tests
     tests/test_rm_tasks.cpp
     tests/test_manage_study_preferences.cpp
     tests/test_notification_settings.cpp
-    tests/test_aa.cpp
     tests/test_jo_schedule.cpp
 )
 target_link_libraries(cramberry_tests PRIVATE cramberry_backend GTest::gmock_main)

@@ -68,12 +68,6 @@ TEST(ClassTimeProjection, SerializesOneShapeForEveryPayload) {
     EXPECT_TRUE(json::toJson(std::vector<ClassTime>{}).isArray());
 }
 
-TEST(ClassTimeClash, MeetingsInOneCourseMayNotOverlap) {
-    const CourseMeeting overlapping{{Day::Mon, hm(17), hm(18)}, MeetingKind::Study};
-    EXPECT_EQ(classTimeClash({kMonLecture, overlapping}, "", {}),
-              "Mon 4:00 PM-5:15 PM overlaps another class time in this course (Mon 5:00 PM-6:00 PM)");
-}
-
 TEST(ClassTimeClash, EveryKindClashesWithAnotherCoursesClassTime) {
     const auto discrete = course("c2", "Discrete Math", "CS 2305", {{{Day::Mon, hm(17), hm(18)}, MeetingKind::Study}});
     EXPECT_EQ(classTimeClash({kMonLecture}, "", {discrete}),

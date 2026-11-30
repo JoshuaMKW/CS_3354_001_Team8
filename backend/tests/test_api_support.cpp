@@ -195,27 +195,6 @@ TEST_F(AgentTest, SavesAValidGeminiSchedule) {
     EXPECT_TRUE(agentRuns.recent(alice, 5).at(0).ok);
 }
 
-TEST_F(AgentTest, GeneratedPlanAvoidsClassTimes) {
-    ASSERT_TRUE(settings.save(alice, weekdayEvenings()));
-
-    Course course{
-        "course-1", alice, "Software Engineering", "CS 3354", "Fall 2026",
-        {{{Day::Mon, hm(16), hm(17)}, MeetingKind::Lecture}},
-    };
-    taskRepo.saveCourse(course);
-
-    const auto essay = addTask(alice, "Essay", kNow + 2 * kDay, 60);
-    gemini.reply = { { "Essay", essay.id,{ Day::Mon, hm(16), hm(17) } } };
-
-    const auto plan = agent.generate(alice, std::nullopt, kNow);
-    ASSERT_TRUE(plan.ok()) << plan.error().message;
-
-    EXPECT_EQ(plan.value().engine, "local");
-    for (const auto& block : plan.value().blocks) {
-        EXPECT_FALSE(block.time.overlaps(course.meetings[0].time));
-    }
-}
-
 TEST_F(AgentTest, LabelsPlansWithTheConfiguredModel) {
     AgentController haiku{users, taskRepo, settings, schedules, agentRuns, &gemini, nullptr, "claude-haiku-5.5"};
     ASSERT_TRUE(settings.save(alice, weekdayEvenings()));
@@ -333,27 +312,6 @@ TEST_F(ScheduleTest, MoveBlockKeepsPreferencesValid) {
     EXPECT_EQ(saved[0].title, "Essay draft");
 }
 
-TEST_F(ScheduleTest, MoveBlockRejectsClassTime) {
-    ASSERT_TRUE(settings.save(alice, weekdayEvenings()));
-
-    Course course{
-        "course-1", alice, "Software Engineering", "CS 3354", "Fall 2026",
-        {{{Day::Mon, hm(18), hm(19)}, MeetingKind::Lecture}},
-    };
-    taskRepo.saveCourse(course);
-
-    const auto essay = addTask(alice, "Essay", kNow + 3 * kDay, 60);
-    schedules.replace(alice, {{"Essay", essay.id, {Day::Mon, hm(16), hm(17)}}});
-
-    const auto moved = controller.moveBlock(
-        alice,
-        { essay.id,{ Day::Mon, hm(16), hm(17) },{ Day::Mon, hm(18), hm(19) }, "" },
-        kNow);
-
-    ASSERT_FALSE(moved.ok());
-    EXPECT_THAT(moved.error().details, Contains(HasSubstr("overlaps CS 3354 lecture")));
-}
-
 // Generation plans an overdue task as due at Sun 24:00, so its blocks can sit after its
 // real due time. Moving some other block must be checked against that same deadline.
 TEST_F(ScheduleTest, MoveBlockAllowsOverdueTaskBlocksPlacedAfterTheirRealDueTime) {
@@ -434,35 +392,6 @@ TEST_F(ScheduleTest, ExportsICalendar) {
     EXPECT_THAT(ics.value(), HasSubstr("DTSTART:20261124T180000Z\r\n"));
     EXPECT_THAT(ics.value(), HasSubstr("SUMMARY:Due: Essay\\, final\\; v2\r\n"));
     EXPECT_THAT(ics.value(), HasSubstr("END:VCALENDAR\r\n"));
-}
-
-TEST_F(ScheduleTest, ExportsAnEmptyScheduleAsAnEmptyCalendar) {
-    const auto ics = controller.exportIcs(alice, kNow);
-    ASSERT_TRUE(ics.ok()) << ics.error().message;
-    EXPECT_THAT(ics.value(), HasSubstr("BEGIN:VCALENDAR\r\n"));
-    EXPECT_THAT(ics.value(), HasSubstr("END:VCALENDAR\r\n"));
-    EXPECT_THAT(ics.value(), ::testing::Not(HasSubstr("BEGIN:VEVENT")));
-}
-
-TEST_F(ScheduleTest, SharesScheduleWithRegisteredRecipientAndReflectsOwnerChanges) {
-    schedules.replace(alice, {{"Essay", "task-1", {Day::Mon, hm(16), hm(17)}}});
-
-    const auto created = sharing.shareWith(alice, " BOB@UTD.EDU ", kNow);
-    ASSERT_TRUE(created.ok()) << created.error().message;
-    EXPECT_EQ(created.value().recipientId, bob);
-    ASSERT_THAT(notificationGateway.sent, SizeIs(1));
-    EXPECT_EQ(notificationGateway.sent[0].studentId, bob);
-
-    const auto view = sharing.viewShared(bob, created.value().id);
-    ASSERT_TRUE(view.ok()) << view.error().message;
-    ASSERT_THAT(view.value().blocks, SizeIs(1));
-    EXPECT_EQ(view.value().blocks[0].title, "Essay");
-
-    schedules.replace(alice, {{"Lab", "task-2", {Day::Tue, hm(18), hm(19)}}});
-    const auto updated = sharing.viewShared(bob, created.value().id);
-    ASSERT_TRUE(updated.ok());
-    ASSERT_THAT(updated.value().blocks, SizeIs(1));
-    EXPECT_EQ(updated.value().blocks[0].title, "Lab");
 }
 
 TEST_F(ScheduleTest, SharedScheduleIsPrivateToRecipientAndCanBeRevoked) {

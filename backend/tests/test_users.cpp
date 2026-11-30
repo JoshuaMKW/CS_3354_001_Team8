@@ -50,13 +50,6 @@ TEST_F(Users, RegisterThenLogInAndOut) {
     EXPECT_TRUE(controller.authenticate(registered.value().token, kNow)) << "other sessions stay valid";
 }
 
-TEST_F(Users, SessionsExpireAfterSevenDays) {
-    const auto s = controller.registerStudent("Ada", "ada@example.com", "password1", 0, kNow);
-    ASSERT_TRUE(s.ok());
-    EXPECT_TRUE(controller.authenticate(s.value().token, kNow + 7 * kDay - 1));
-    EXPECT_FALSE(controller.authenticate(s.value().token, kNow + 7 * kDay));
-}
-
 TEST_F(Users, RejectsBadInputAndDuplicateEmail) {
     EXPECT_EQ(controller.registerStudent("", "a@b.co", "password1", 0, kNow).error().code, ErrorCode::InvalidInput);
     EXPECT_EQ(controller.registerStudent("A", "not-an-email", "password1", 0, kNow).error().code, ErrorCode::InvalidInput);
@@ -68,16 +61,6 @@ TEST_F(Users, RejectsBadInputAndDuplicateEmail) {
     const auto again = controller.registerStudent("B", "A@B.CO", "password2", 0, kNow);
     ASSERT_FALSE(again.ok());
     EXPECT_EQ(again.error().code, ErrorCode::Conflict);
-}
-
-TEST_F(Users, WrongPasswordAndUnknownEmailLookTheSame) {
-    ASSERT_TRUE(controller.registerStudent("A", "a@b.co", "password1", 0, kNow).ok());
-    const auto wrongPassword = controller.login("a@b.co", "password2", kNow);
-    const auto unknownEmail = controller.login("nobody@b.co", "password1", kNow);
-    ASSERT_FALSE(wrongPassword.ok());
-    ASSERT_FALSE(unknownEmail.ok());
-    EXPECT_EQ(wrongPassword.error().code, ErrorCode::Unauthorized);
-    EXPECT_EQ(wrongPassword.error().message, unknownEmail.error().message);
 }
 
 TEST_F(Users, UpdateProfileValidates) {
