@@ -10,10 +10,10 @@ Every test case below ran against the running Cramberry application. The `crambe
 | Risha Mothukuru (RM) | UC-13, UC-14 | 6 | 6 | 0 | [RM/test_cases.md](RM/test_cases.md) |
 | James Reid Thompson (RE) | UC-2 | 7 | 7 | 0 | [RE/results.md](RE/results.md) |
 | Jonathan Lee (JO) | UC-3, UC-4 | 8 | 4 | 4 | [JO/results.md](JO/results.md) |
-| Kevin Tran (KT) | UC-8, UC-9 | 10 | 7 | 3 | [KT/results.md](KT/results.md) |
+| Kevin Tran (KT) | UC-8, UC-9 | 10 | 10 | 0 | [KT/results.md](KT/results.md) |
 | Nishanth Kandula (NK) | UC-5, UC-7 | 8 | 4 | 4 | [NK/results.md](NK/results.md) |
 | Joshua Alston (JA) | UC-15, UC-16 | 6 | 6 | 0 | [JA/results.md](JA/results.md) |
-| **Team** | | **51** | **40** | **11** | |
+| **Team** | | **51** | **43** | **8** | |
 
 ## How to run
 
@@ -77,17 +77,15 @@ Failures:
 | TC-08-03 Rejects export when logged out | UC-8, export schedule as a file | Kevin Tran (KT) | Ahnaf Adib (AA) | Pass |
 | TC-08-04 Export failure returns a safe error and keeps the schedule | UC-8, export schedule as a file | Kevin Tran (KT) | Ahnaf Adib (AA) | Pass |
 | TC-09-01 Shares a schedule with a registered recipient | UC-9, share / view schedules | Kevin Tran (KT) | Ahnaf Adib (AA) | Pass |
-| TC-09-02 Recipient views the shared schedule | UC-9, share / view schedules | Kevin Tran (KT) | Ahnaf Adib (AA) | Fail |
-| TC-09-03 Shared schedule reflects the owner's edit on refresh | UC-9, sharing updates in real time | Kevin Tran (KT) | Ahnaf Adib (AA) | Fail |
+| TC-09-02 Recipient views the shared schedule | UC-9, share / view schedules | Kevin Tran (KT) | Ahnaf Adib (AA) | Pass |
+| TC-09-03 Shared schedule reflects the owner's edit on refresh | UC-9, sharing updates in real time | Kevin Tran (KT) | Ahnaf Adib (AA) | Pass |
 | TC-09-04 Rejects an invalid or unregistered recipient | UC-9, share / view schedules | Kevin Tran (KT) | Ahnaf Adib (AA) | Pass |
 | TC-09-05 Denies unauthorized and unauthenticated shared schedule access | UC-9, share / view schedules | Kevin Tran (KT) | Ahnaf Adib (AA) | Pass |
-| TC-09-06 Deleted event disappears from the shared schedule | UC-9, sharing updates in real time | Kevin Tran (KT) | Ahnaf Adib (AA) | Fail |
+| TC-09-06 Deleted event disappears from the shared schedule | UC-9, sharing updates in real time | Kevin Tran (KT) | Ahnaf Adib (AA) | Pass |
 
-The frontend has no sharing page, so the sharing cases call the routes in `backend/API.md`. Export calls the same route as the Schedule page's export button.
+The sharing cases call the routes in `backend/API.md`, the same routes the Share panel on View Schedule uses. Export calls the same route as the Schedule page's export button.
 
-Failures:
-- **TC-09-02, TC-09-03 and TC-09-06.** The recipient opens the `viewEndpoint` that the app returns when the owner creates the share, `GET /api/schedule/shared-with-me/{shareId}`, and always gets 404 "Shared schedule not found". The share exists, and `GET /api/schedule/shared-with-me` lists it. `backend/schedule/ScheduleSharingRoutes.cpp` reads `shareId` with `req->getParameter("shareId")`, which reads the query string, not the path. The same URL with `?shareId=<id>` added returns 200. `DELETE /api/schedule/shares/{shareId}` has the same problem. The C++ acceptance tests call the controller directly, so they never reach this route. Defect DEF-KT-01.
-- **TC-09-05** passes, but the real recipient also gets 404 because of DEF-KT-01, so this run doesn't show that the access check tells a recipient apart from an outsider.
+These results are from a rerun on Sun 29 Nov 2026. The first run, on Fri 27 Nov, failed TC-09-02, TC-09-03 and TC-09-06. The recipient's link `GET /api/schedule/shared-with-me/{shareId}` and the owner's `DELETE /api/schedule/shares/{shareId}` always returned 404, because `backend/schedule/ScheduleSharingRoutes.cpp` read `shareId` from the query string instead of the path (defect DEF-KT-01). Commit 4a84a6e reads it from the path, and the rerun passes all 10. In the rerun, TC-09-05 also shows that the recipient gets 200 on the same link where the owner and an outsider get 404.
 
 ## UC-5 Generate AI study schedule and UC-7 Interact with AI chatbot, by Nishanth Kandula (NK)
 
@@ -126,7 +124,6 @@ These cases run on the Study Planner settings, Create Schedule, View Schedule an
 
 | ID | Found by | Defect | Where |
 | :--- | :--- | :--- | :--- |
-| DEF-KT-01 | TC-09-02, TC-09-03, TC-09-06 | A recipient can't open a shared schedule, and an owner can't revoke a share. Both routes read `shareId` from the query string instead of the path and return 404. | `backend/schedule/ScheduleSharingRoutes.cpp` |
 | DEF-JO-01 | TC-03-03 | The Upload Syllabus page accepts an `.exe` file. | Upload Syllabus page in `frontend/src` |
 | DEF-NK-01 | TC-05-02 | Generate saves a plan that can't fit the workload over the previous plan. It gives a warning but asks for no changes. | `POST /api/agent/generate` |
 | DEF-NK-02 | TC-07-01 | The chatbot states due times in UTC instead of the student's local time. | Chat context in `backend/agent` |

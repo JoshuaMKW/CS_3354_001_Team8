@@ -26,7 +26,7 @@ To make a production build, run `npm run build`. It type-checks the code and wri
 | Route | Page | Site map |
 | :--- | :--- | :--- |
 | `/login`, `/signup` | Sign in, create account | Login, Signup |
-| `/` | Today's blocks, upcoming and overdue tasks, weekly report, study timer (by Risha Mothukuru) | Home |
+| `/` | Today's plan with today's classes, upcoming and overdue tasks, weekly report, study timer (by Risha Mothukuru) | Home |
 | `/schedule` | Week view, .ics export | View Schedule |
 | `/schedule/edit` | Drag, resize, edit, remove blocks; Ask AI to adjust (our wireframe) | Edit Schedule |
 | `/schedule/create` | Courses and tasks, generate the week's plan | Create Schedule: Manual Creation and Auto Create |
@@ -42,7 +42,7 @@ To make a production build, run `npm run build`. It type-checks the code and wri
 | `npm run build` | TypeScript, then a production build |
 | `npm run responsive` | Needs `npm run dev` and the backend running. Opens every page at 375, 768, 1024, 1440 and 1920 px against the real backend, signed in as a temporary account that it fills through the API and deletes at the end. Fails if a page scrolls sideways, if anything sticks out past the window other than inside the calendar or the availability grid, if the top bar doesn't span the window, or if the page isn't centered. It also uses touch to drag a block on the calendar and to paint the availability grid, with each one scrolled sideways. Screenshots go to `visual/out/responsive/`. Set `RESPONSIVE_BASE_URL` to test another address (default http://localhost:3000). 64 checks. |
 | `npm run smoke` | Registers a temporary account, signs in, uses every page against the real backend, and deletes the account at the end. Needs `npm run dev` and the backend running. 10 checks. |
-| `npm test` | Study timer tests and the syllabus date-finding test cases |
+| `npm test` | Study timer tests, class-time tests and the syllabus date-finding test cases |
 
 ## Demo account
 

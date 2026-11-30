@@ -56,9 +56,9 @@ public:
     // Removes one block. Fewer study blocks can't break a preference, so nothing is re-checked.
     Outcome<std::vector<StudyBlock>> removeBlock(const std::string& studentId, const BlockRef& block);
     void clear(const std::string& studentId);
-    // iCalendar (RFC 5545) with this week's study blocks and upcoming deadlines.
     // This week's class times, for GET /api/schedule (`classes`).
     std::vector<ClassTime> classTimes(const std::string& studentId) const;
+    // iCalendar (RFC 5545) with this week's class times, study blocks and upcoming deadlines.
     Outcome<std::string> exportIcs(const std::string& studentId, Timestamp now) const;
     Outcome<Dashboard> dashboard(const std::string& studentId, Timestamp now) const;
 

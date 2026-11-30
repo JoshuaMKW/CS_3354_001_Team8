@@ -94,7 +94,8 @@ export function WeekCalendar({
           key={`c${c.courseId}|${c.kind}|${c.day}|${c.start}|${c.end}`}
           className={`${CLASS_KIND[c.kind].block} vs-class`}
           style={{ gridColumn: col(c.day), gridRowStart: row(c.start), gridRowEnd: row(c.end) }}
-          title={`${c.label}, ${c.day} ${formatRange12(c.start, c.end)}. Change it on the course in Create Schedule.`}
+          // Only the owner's calendar opens blocks, and only the owner can change their courses.
+          title={`${c.label}, ${c.day} ${formatRange12(c.start, c.end)}.${onOpen ? ' Change it on the course in Create Schedule.' : ''}`}
         >
           {c.label}
           {toMinutes(c.end) - toMinutes(c.start) >= 45 && <span className="vs-when">{formatRange12(c.start, c.end)}</span>}

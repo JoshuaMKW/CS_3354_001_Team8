@@ -251,7 +251,7 @@ Body: `{"name"?: string, "code"?: string, "term"?: string, "meetings"?: [ …mee
 
 ### `PATCH /api/courses/{id}`
 
-Body: any of `name`, `code`, `term`, `meetings`. Fields you leave out keep their current values. `meetings` replaces the whole list. When the meetings change, the week is re-planned in the background and the response carries an `X-Replan-Ticket` header, as for task changes. Blocks that now collide with a class get moved.
+Body: any of `name`, `code`, `term`, `meetings`. Fields you leave out keep their current values. `meetings` replaces the whole list. When the meetings change, the week is re-planned in the background and the response carries an `X-Replan-Ticket` header, as for task changes. The re-plan moves blocks that now collide with a class. If it can't make a plan, it removes those blocks instead.
 
 **200 OK**: the updated Course object.
 

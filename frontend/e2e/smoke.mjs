@@ -12,7 +12,6 @@ const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`);
 };
 
-const user = await createTempUser(BASE);
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, timezoneId: 'America/Chicago' });
 const api = async (method, path, body) =>
@@ -26,7 +25,9 @@ const api = async (method, path, body) =>
     return { status: r.status, body: text ? JSON.parse(text) : null };
   }, [method, path, body]);
 
+let user = null;
 try {
+  user = await createTempUser(BASE);
   // Sign in through the Login page
   await page.goto(`${BASE}/login`);
   await page.fill('input[type="email"]', user.email);
@@ -103,7 +104,7 @@ try {
   check('no unexpected error', false, e.message.split('\n')[0]);
 } finally {
   await browser.close();
-  await user.remove();
+  await user?.remove();
 }
 
 const failed = results.filter((r) => !r.ok).length;

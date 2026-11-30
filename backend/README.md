@@ -99,6 +99,7 @@ Every route except register, login and health needs `Authorization: Bearer <toke
 | [`tests/test_local_planner.cpp`](tests/test_local_planner.cpp) | Fallback planner and the mapping from tasks to the weekly plan |
 | [`tests/test_repositories.cpp`](tests/test_repositories.cpp) | SQL repositories, transactions, reminders into the inbox |
 | [`tests/test_api_support.cpp`](tests/test_api_support.cpp) | JSON, AI answer handling, AI fallback, moving and removing blocks, export, dashboard |
+| [`tests/test_class_times.cpp`](tests/test_class_times.cpp) | Course class times: labels, overlap rules, storage and migration, planning around them, `.ics` events, schedule, dashboard and shared view |
 | [`tests/test_schedule_acceptance.cpp`](tests/test_schedule_acceptance.cpp) | KT acceptance cases TC-08-01 to TC-08-04 and TC-09-01 to TC-09-06 |
 | [`tests/test_re_login.cpp`](tests/test_re_login.cpp) | James Reid Thompson (RE): sign-up, login and sessions, TC-02-01 to TC-02-07 |
 | [`tests/test_rm_tasks.cpp`](tests/test_rm_tasks.cpp) | Risha Mothukuru (RM), Assignment 4: task status and weekly report on `tasks/RMTaskController` (UC-13, UC-14) |
