@@ -23,7 +23,7 @@ struct Dashboard {
     std::vector<StudyBlock> schedule;
     std::vector<ClassTime> classes;  // the whole week
     std::vector<Task> upcoming;  // unfinished, due in the next 14 days, highest priority first
-    std::vector<Task> overdue;   // FR-26
+    std::vector<Task> overdue;   // shown as overdue on Home
     int notStarted = 0;
     int inProgress = 0;
     int completedThisWeek = 0;
@@ -41,7 +41,7 @@ struct BlockRef {
     TimeRange time;
 };
 
-// UC-4 View Schedule, UC-6 Modify AI Schedule (FR-17), UC-8 Export Schedule (FR-10).
+// UC-4 View Schedule, UC-6 Modify AI Schedule, UC-8 Export Schedule.
 class ScheduleController {
 public:
     ScheduleController(IScheduleRepository& schedules, const ISettingsRepository& settings,

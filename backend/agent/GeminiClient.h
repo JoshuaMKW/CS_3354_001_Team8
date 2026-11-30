@@ -21,7 +21,7 @@ struct GeminiConfig {
     std::string apiKey;
     std::string model = "gemini-2.5-flash";
     std::string host = "https://generativelanguage.googleapis.com";
-    double timeoutSeconds = 10.0;  // NFR-6 / NFR-12: answer within 10 seconds or give up
+    double timeoutSeconds = 10.0;  // schedules and chat replies must arrive within 10 seconds
     // OpenRouter only. Off by default: Claude Haiku 5.5 reasons unless told not to, which
     // measured 6.7-10.6 s per schedule (past the timeout) against 4.2-4.6 s without.
     bool reasoning = false;
@@ -36,7 +36,7 @@ struct GeminiConfig {
     }
 };
 
-// FR-20: answers a student's question about their own tasks and schedule.
+// The chatbot answers a student's question about their own tasks and schedule.
 class IChatModel {
 public:
     virtual ~IChatModel() = default;

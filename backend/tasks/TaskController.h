@@ -23,13 +23,13 @@ struct WeeklyReport {
     std::vector<Task> completed;  // completed during the week
     std::vector<Task> overdue;    // due during the week, before now, and still not done
     std::vector<Task> remaining;  // due later this week, not done yet
-    // FR-30: average minutes from creating a task to completing it, for tasks
+    // Average minutes from creating a task to completing it, for tasks
     // completed this week. Empty when nothing was completed.
     std::optional<int> averageCompletionMinutes;
 };
 
 // Academic task management from the SOW: courses, assignments, exams and other
-// tasks; edit, delete, status changes (UC-13), filters (FR-24), overdue (FR-26).
+// tasks; edit, delete, status changes (UC-13), filters, overdue.
 class TaskController {
 public:
     static constexpr int kMaxEstimateMinutes = 7 * 24 * 60;

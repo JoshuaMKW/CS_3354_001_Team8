@@ -14,7 +14,7 @@ namespace {
 // Portable DDL: runs on both SQLite and PostgreSQL. Booleans are INTEGER 0/1,
 // times are BIGINT minutes since the Unix epoch (UTC), lists are JSON text.
 // Every student-owned table is keyed by student_id so each query can be scoped
-// to the signed-in student (NFR-19).
+// to the signed-in student, and no student can reach another's data.
 constexpr std::array kSchema = {
     R"(CREATE TABLE IF NOT EXISTS students (
         id TEXT PRIMARY KEY,

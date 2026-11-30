@@ -111,7 +111,7 @@ ProcessResult SchedulingRequestController::processRequest(const std::string& stu
 
     std::map<std::string, TaskDetails> found;
     for (auto& task : tasks_.getTaskDetails(studentId, ids)) {
-        // Never trust a row that belongs to someone else, even if the source returned it (NFR-19).
+        // Never trust a row that belongs to someone else, even if the source returned it.
         if (task.studentId == studentId) found.emplace(task.id, std::move(task));
     }
 

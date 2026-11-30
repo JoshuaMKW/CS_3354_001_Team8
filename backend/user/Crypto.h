@@ -4,7 +4,7 @@
 
 namespace cramberry::crypto {
 
-// NFR-9: passwords are stored in one fixed format,
+// Passwords are stored in one fixed format,
 //   pbkdf2_sha256$<iterations>$<base64 salt>$<base64 hash>
 // using PBKDF2-HMAC-SHA256 with a random 16-byte salt.
 constexpr int kDefaultPasswordIterations = 600000;  // OWASP 2023 guidance for PBKDF2-SHA256

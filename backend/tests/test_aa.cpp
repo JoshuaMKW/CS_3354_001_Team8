@@ -1,4 +1,4 @@
-// AA tests (Ahnaf Adib): UC-10, UC-11, UC-12, NFR-18 and NFR-19.
+// AA tests (Ahnaf Adib): UC-10, UC-11, UC-12, response time and data privacy.
 // TC-10-01, TC-11-01, TC-12-01, TC-NFR18-01, TC-NFR19-01. See docs/testing/AA/test_cases.md.
 // The Task Management System, Schedule System, Supabase and Gemini are replaced by the in-memory
 // fakes below, so the tests need no network and never touch real student data.
@@ -151,7 +151,7 @@ StudyPreferences weekdayEvenings() {
 // ---------------------------------------------------------------------------------------------
 
 // TC-10-01 | Valid Request Is Accepted (UC-10, Successful Flow)
-// FR-27: the API receives and validates tasks, deadlines and preferences, then forwards them.
+// The API receives and validates tasks, deadlines and preferences, then forwards them.
 TEST(AATests, TC_10_01_ValidRequestIsAccepted) {
     InMemoryTaskSource tasks;
     tasks.rows = {
@@ -184,7 +184,7 @@ TEST(AATests, TC_10_01_ValidRequestIsAccepted) {
 }
 
 // TC-11-01 | Save and Update Own Records (UC-11, Successful Flow)
-// FR-28: changes are saved and still there when the record is read again.
+// Changes are saved and still there when the record is read again.
 TEST(AATests, TC_11_01_SaveAndUpdateOwnRecords) {
     InMemoryStudentDataRepository repo;
     repo.rows = {
@@ -226,7 +226,7 @@ TEST(AATests, TC_11_01_SaveAndUpdateOwnRecords) {
 }
 
 // TC-12-01 | Schedule That Breaks the Rules Is Rejected (UC-12, Invalid Input)
-// FR-29: well-formed JSON is still rejected when the schedule itself is wrong, and nothing is saved.
+// Well-formed JSON is still rejected when the schedule itself is wrong, and nothing is saved.
 TEST(AATests, TC_12_01_ScheduleThatBreaksRulesIsRejected) {
     CannedGeminiClient gemini;
     InMemoryGeneratedScheduleRepository schedules;
@@ -269,7 +269,7 @@ TEST(AATests, TC_12_01_ScheduleThatBreaksRulesIsRejected) {
 // ---------------------------------------------------------------------------------------------
 
 // TC-NFR18-01 | Backend API Response Time
-// NFR-18: at least 95% of standard backend API requests finish within 2 seconds (AI generation
+// At least 95% of standard backend API requests finish within 2 seconds (AI generation
 // excluded). Runs 1,000 mixed UC-10/UC-11/UC-12 requests and checks the 95th percentile.
 // Note: in-memory fakes stand in for Supabase, so this measures the backend's own processing time,
 // not network or database latency.
@@ -318,14 +318,14 @@ TEST(AATests, TC_NFR18_01_BackendRequestsFinishWithin2Seconds) {
 
     std::sort(millis.begin(), millis.end());
     const double p95 = millis[static_cast<std::size_t>(std::ceil(0.95 * kRequests)) - 1];
-    std::cout << "[ NFR-18   ] p95 = " << p95 << " ms, max = " << millis.back() << " ms over "
+    std::cout << "[ 2 s rule ] p95 = " << p95 << " ms, max = " << millis.back() << " ms over "
               << kRequests << " requests\n";
     ::testing::Test::RecordProperty("p95_ms", std::to_string(p95));
     EXPECT_LT(p95, 2000.0);
 }
 
 // TC-NFR19-01 | Students Can't Reach Each Other's Data
-// NFR-19: database operations prevent access to other students' information.
+// Database operations prevent access to other students' information.
 TEST(AATests, TC_NFR19_01_StudentsCantReachEachOthersData) {
     InMemoryStudentDataRepository repo;
     StudentDataController data{repo};

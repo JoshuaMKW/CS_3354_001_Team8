@@ -9,7 +9,7 @@
 
 namespace cramberry {
 
-// TaskStatus in the UML class diagram (FR-23, UC-13).
+// TaskStatus in the UML class diagram (UC-13): not started, in progress or completed.
 enum class TaskStatus { NotStarted, InProgress, Completed };
 enum class TaskType { Assignment, Exam, Study, Other };
 
@@ -66,7 +66,7 @@ struct Task {
     }
 };
 
-// FR-24: filter by course or date.
+// Filter tasks by course or date.
 struct TaskFilter {
     std::optional<std::string> courseId;
     std::optional<Timestamp> dueFrom;  // inclusive

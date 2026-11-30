@@ -2,7 +2,8 @@
 
 // UC-10 Process Scheduling Request. Author: Ahnaf Adib (AA).
 //
-// The Backend API System's handler for POST /api/schedule (FR-27). It follows the AA sequence
+// The Backend API System's handler for POST /api/schedule, which receives and
+// validates tasks, deadlines and preferences. It follows the AA sequence
 // diagram:
 //   validate(fields, dates, types)
 //     [input valid]   getTaskDetails(taskIds) -> prepareRequest(tasks, prefs)

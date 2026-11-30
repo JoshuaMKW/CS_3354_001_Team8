@@ -12,7 +12,7 @@ export function formatDue(dueAt: string, utcOffsetMinutes: number): string {
   return `${day}, ${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()} at ${formatTime12(d.getUTCHours() * 60 + d.getUTCMinutes())}`;
 }
 
-/** FR 15: why this block exists, using only what the task really says. */
+/** Why this block exists, using only what the task really says. */
 export function whyText(task: Task | undefined, utcOffsetMinutes: number): string {
   if (!task) return "This block's task is no longer on your task list.";
   const due = formatDue(task.dueAt, utcOffsetMinutes);

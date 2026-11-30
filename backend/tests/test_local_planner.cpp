@@ -1,4 +1,4 @@
-// UC-5 fallback planner and the task -> weekly-plan mapping (NFR-15).
+// UC-5 fallback planner and the task -> weekly-plan mapping.
 
 #include <gmock/gmock.h>
 

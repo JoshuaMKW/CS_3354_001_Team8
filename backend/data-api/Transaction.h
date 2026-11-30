@@ -10,8 +10,8 @@
 
 namespace cramberry::data {
 
-// All-or-nothing group of statements (NFR-7, NFR-19: a failed operation must not
-// leave a student's data half changed).
+// All-or-nothing group of statements: a failed operation must not leave a student's
+// data half changed.
 //
 //   auto tx = db.begin();
 //   tx.exec("DELETE FROM study_blocks WHERE student_id = $1", id);

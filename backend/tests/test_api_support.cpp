@@ -1,4 +1,4 @@
-// JSON shapes, Gemini answer handling (UC-12, FR-29), AI fallback (NFR-15) and the
+// JSON shapes, Gemini answer handling (UC-12), AI fallback and the
 // schedule features built on top: moving blocks (UC-6), export (UC-8), dashboard.
 
 #include <gmock/gmock.h>

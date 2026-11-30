@@ -8,8 +8,8 @@
 
 namespace cramberry {
 
-// One attempt to generate a schedule (FR-29: AI answers are checked, and rejected
-// answers are recorded instead of being saved).
+// One attempt to generate a schedule. AI answers are checked, and rejected answers
+// are recorded instead of being saved.
 struct GenerationRun {
     std::string id;
     std::string studentId;

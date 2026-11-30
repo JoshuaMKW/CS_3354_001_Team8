@@ -45,7 +45,7 @@ protected:
 };
 
 // TC-16-01 | Opt In to Email Reminders (Successful Flow)
-// FR-12: opt-in email notification system.
+// Students can opt in to email notifications.
 TEST_F(NotificationSettingsTest, TC_16_01_OptInToEmailReminders) {
     repository.rows[kStudent] = NotificationSettings{};  // notifications off
     repository.writes = 0;
@@ -67,7 +67,7 @@ TEST_F(NotificationSettingsTest, TC_16_01_OptInToEmailReminders) {
 }
 
 // TC-16-02 | Opt Out of All Notifications (Alternative Flow)
-// FR-13: the student can remove themselves from the notification system.
+// The student can remove themselves from the notification system.
 TEST_F(NotificationSettingsTest, TC_16_02_OptOutStopsAllReminders) {
     NotificationSettings on = emailDeadlineReminders();
     on.desktop = true;

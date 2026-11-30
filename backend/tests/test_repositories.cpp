@@ -1,4 +1,4 @@
-// /data-api and the SQL repositories: round trips, atomic writes (NFR-19) and the
+// /data-api and the SQL repositories: round trips, atomic writes and the
 // reminder pipeline from the tasks table to the in-app inbox (UC-16).
 
 #include <gmock/gmock.h>

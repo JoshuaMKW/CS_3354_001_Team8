@@ -9,7 +9,7 @@
 //                        [save succeeds] newSchedule
 //                        [save fails]    error, existing schedule kept (rolled back)
 //     [output invalid] error (AI response rejected), nothing saved
-// If Gemini can't be reached, the existing schedule is also kept (NFR-15).
+// If Gemini can't be reached, the existing schedule is also kept.
 //
 // The AI reply must be JSON:
 //   {"events": [{"assignmentId": "t-quiz", "title": "Review for Quiz 4",

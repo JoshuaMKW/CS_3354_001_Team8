@@ -56,7 +56,7 @@ std::vector<Assignment> toAssignments(const std::vector<Task>& tasks, const Plan
 
 // UC-5 fallback planner: a deterministic, earliest-deadline-first schedule that follows
 // every study preference. Used when Gemini isn't configured or its answer is rejected,
-// so the AI being down never stops students from planning (NFR-15).
+// so the AI being down never stops students from planning.
 class LocalPlanner : public IAiClient {
 public:
     std::vector<StudyBlock> proposeSchedule(const StudyPreferences& prefs,

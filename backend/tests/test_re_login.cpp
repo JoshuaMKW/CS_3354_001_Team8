@@ -1,4 +1,4 @@
-// James Reid Thompson (RE): login and signup test cases (FR-1, "User logging in").
+// James Reid Thompson (RE): login and signup test cases (UC-2 User logging in).
 // Ported from his PR #5 (LoginStuff/tests/test_auth.cpp) onto the app's real login code.
 // Kept: his tests of behaviour a student can see. The app's rules apply: a password needs
 // 8+ characters with a letter and a number, accounts are identified by email only, and

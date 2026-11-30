@@ -1,4 +1,4 @@
-// User registration, sign-in and account deletion (FR-1, FR-2, FR-14, NFR-7, NFR-9).
+// User registration, sign-in and account deletion.
 
 #include <gmock/gmock.h>
 
@@ -91,7 +91,7 @@ TEST_F(Users, UpdateProfileValidates) {
     EXPECT_FALSE(controller.updateProfile(id, {std::string("  "), std::nullopt}).ok());
 }
 
-// FR-14 / NFR-7: deleting an account needs the password and removes every row it owns,
+// Deleting an account needs the password and removes every row it owns,
 // without touching another student's data.
 TEST_F(Users, DeleteAccountRemovesEverythingItOwns) {
     const auto a = controller.registerStudent("A", "a@b.co", "password1", 0, kNow);

@@ -20,7 +20,7 @@ struct ProfileUpdate {
     std::optional<int> utcOffsetMinutes;
 };
 
-// Use cases 2 (log in) and FR-1, FR-2, FR-14: registration, sign-in, sign-out,
+// UC-2 (log in), plus registration, sign-in, sign-out,
 // profile changes and account deletion. Knows nothing about HTTP.
 class UserController {
 public:

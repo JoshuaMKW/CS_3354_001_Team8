@@ -2,7 +2,8 @@
 
 // UC-11 Save/Retrieve Student Data. Author: Ahnaf Adib (AA).
 //
-// The Backend API System's handler for GET, POST and PATCH /api/data (FR-28, NFR-19). It follows
+// The Backend API System's handler for GET, POST and PATCH /api/data, which saves, reads and updates
+// a student's own records and nobody else's. It follows
 // the AA sequence diagram:
 //   checkAccess(studentId, recordId)
 //     [access allowed] read:   selectRecords(studentId)          -> 200 OK(studentData)

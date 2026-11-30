@@ -1,4 +1,4 @@
-// Responsive check (FR 11): every route at 375, 768, 1024, 1440 and 1920 px wide, against the real backend.
+// Responsive check: every route at 375, 768, 1024, 1440 and 1920 px wide, against the real backend.
 // Usage: start the backend (127.0.0.1:8080) and `npm run dev`, then `npm run responsive`.
 // Env: RESPONSIVE_BASE_URL (default http://localhost:3000).
 //

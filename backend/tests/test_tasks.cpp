@@ -1,5 +1,5 @@
-// Academic task management: courses, tasks, status (UC-13), filters (FR-24),
-// overdue (FR-26), weekly report (UC-14, FR-30) and per-student isolation (NFR-19).
+// Academic task management: courses, tasks, status (UC-13), filters,
+// overdue, weekly report (UC-14) and per-student isolation.
 
 #include <gmock/gmock.h>
 

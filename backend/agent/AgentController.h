@@ -28,7 +28,7 @@ struct GeneratedPlan {
 // UC-5 Generate AI Study Schedule, UC-7 Interact with AI Chatbot, UC-12 Validate AI
 // Response. Gemini is tried first; if it isn't configured, fails, or proposes a
 // schedule that breaks the student's preferences, the local planner is used instead
-// (NFR-15). Only a schedule that passes every check is saved.
+// so an AI failure never stops planning. Only a schedule that passes every check is saved.
 class AgentController {
 public:
     AgentController(const IUserRepository& users, const ITaskRepository& tasks,

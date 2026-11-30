@@ -220,7 +220,7 @@ INTEGRATION GAPS TO COORDINATE WITH THE TEAM
    requirements; the three use-case services provide integration points,
    but a production AI prompt/workflow for these subfeatures is not yet
    implemented by the team's existing Gemini adapter (still pending).
-6. The 9-second chat deadline is a target, not proof of NFR-12 performance.
+6. The 9-second chat deadline is a target, not proof that the chatbot answers within 10 seconds 90% of the time.
 7. Ensure version-control and school submission rules permit AI assistance;
    review, understand, and test code before signing off on it.
 

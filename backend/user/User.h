@@ -32,7 +32,7 @@ public:
     // Returns false if the email is already registered.
     virtual bool create(const Student& student, const std::string& passwordHash) = 0;
     virtual void update(const Student& student) = 0;
-    // FR-14: removes the account and everything that belongs to it, all or nothing.
+    // Removes the account and everything that belongs to it, all or nothing.
     virtual void remove(const std::string& studentId) = 0;
 
     // Sessions are stored by the SHA-256 of the token, never the token itself.

@@ -50,7 +50,7 @@ protected:
 };
 
 // TC-15-01 | Save Valid Study Preferences (Successful Flow)
-// FR-7, NFR-2: valid preferences are saved and kept after a reload.
+// Valid preferences are saved and kept after a reload.
 TEST_F(ManageStudyPreferences, TC_15_01_SaveValidStudyPreferences) {
     StudyPreferences prefs;
     prefs.studyHours = {{Day::Mon, hm(16), hm(19)},
@@ -184,7 +184,7 @@ protected:
 };
 
 // TC-15-04 | Schedule Follows Preferences (Integration)
-// FR-16, UC-15: the AI-generated schedule respects the saved study preferences.
+// UC-15: the AI-generated schedule respects the saved study preferences.
 TEST_F(ScheduleFollowsPreferences, TC_15_04_GeneratedScheduleFollowsPreferences) {
     CannedAiClient gemini({
         {"CS 3354 Project", "cs3354-project", {Day::Mon, hm(16), hm(17)}},

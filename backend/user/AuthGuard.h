@@ -10,7 +10,7 @@
 
 namespace cramberry {
 
-// Wraps handlers for routes that need a signed-in student (FR-2, NFR-19). The student
+// Wraps handlers for routes that need a signed-in student. The student
 // ID handed to the handler comes from the session token, never from the request body
 // or URL, so a student can only ever reach their own data.
 class AuthGuard {

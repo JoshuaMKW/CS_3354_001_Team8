@@ -1,4 +1,4 @@
-// "Study block" side panel (FR 17) of the Edit Schedule wireframe.
+// "Study block" side panel of the Edit Schedule wireframe.
 
 import type { Course, Day, TaskStatus } from '../../../api/types';
 import { formatDuration, formatTime12, type WeekDate } from '../../../lib/time';
