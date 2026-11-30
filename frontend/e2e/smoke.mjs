@@ -1,9 +1,9 @@
 // End-to-end smoke test: drives every page of the app against the real backend.
 // Usage: start the backend (127.0.0.1:8080) and `npm run dev` (port 3000), then `npm run smoke`.
-// Env: SMOKE_BASE_URL (default http://localhost:3000). Uses the one test account (e2e/testUser.mjs):
-// its data is cleared first, then it signs in through the Login page. The account is kept.
+// Env: SMOKE_BASE_URL (default http://localhost:3000). It registers a temporary account (e2e/tempUser.mjs),
+// signs in through the Login page, and deletes the account at the end. The demo account is never touched.
 import { chromium } from 'playwright';
-import { TEST_USER, resetTestUser } from './testUser.mjs';
+import { createTempUser } from './tempUser.mjs';
 
 const BASE = process.env.SMOKE_BASE_URL ?? 'http://localhost:3000';
 const results = [];
@@ -12,6 +12,7 @@ const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`);
 };
 
+const user = await createTempUser(BASE);
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, timezoneId: 'America/Chicago' });
 const api = async (method, path, body) =>
@@ -27,13 +28,12 @@ const api = async (method, path, body) =>
 
 try {
   // Sign in through the Login page
-  await resetTestUser(BASE);
   await page.goto(`${BASE}/login`);
-  await page.fill('input[type="email"]', TEST_USER.email);
-  await page.fill('input[type="password"]', TEST_USER.password);
+  await page.fill('input[type="email"]', user.email);
+  await page.fill('input[type="password"]', user.password);
   await page.click('button[type="submit"]');
   await page.waitForURL(`${BASE}/`);
-  check('sign in lands on Home with the name in the topbar', (await page.textContent('.topbar .who'))?.includes(TEST_USER.name));
+  check('sign in lands on Home with the name in the topbar', (await page.textContent('.topbar .who'))?.includes(user.name));
 
   // Study Planner settings: paint 8 am-10 pm on every day, save, reload
   await page.goto(`${BASE}/planner/settings`);
@@ -57,11 +57,11 @@ try {
   await page.goto(`${BASE}/schedule/create`);
   const due = new Date(Date.now() + 2 * 86400000);
   const ymd = `${due.getFullYear()}-${String(due.getMonth() + 1).padStart(2, '0')}-${String(due.getDate()).padStart(2, '0')}`;
-  await page.fill('#cs-t-title', 'Smoke essay');
+  await page.fill('#cs-t-title', 'History essay');
   await page.fill('#cs-t-date', ymd);
   await page.fill('#cs-t-est', '120');
   await page.click('button:has-text("Add task")');
-  await page.waitForSelector('text=Smoke essay');
+  await page.waitForSelector('text=History essay');
   check('task added through the form', (await api('GET', '/api/tasks')).body.length === 1);
   await page.click('button:has-text("Generate my schedule")');
   await page.waitForSelector('text=/Planned by/', { timeout: 30000 });
@@ -79,13 +79,13 @@ try {
   await page.waitForSelector('.block.selected');
   const rebalance = page.locator('.check input[type="checkbox"]').last();
   if (await rebalance.isChecked().catch(() => false)) await rebalance.uncheck();
-  await page.fill('#t', 'Smoke essay outline').catch(async () => {
-    await page.locator('aside input.input').first().fill('Smoke essay outline');
+  await page.fill('#t', 'History essay outline').catch(async () => {
+    await page.locator('aside input.input').first().fill('History essay outline');
   });
   await page.click('button:has-text("Save changes")');
   await page.waitForFunction(() => !document.body.innerText.includes('Saving'), null, { timeout: 30000 });
   const after = await api('GET', '/api/schedule');
-  check('Edit Schedule saves a rename', after.body.blocks.some((x) => x.title === 'Smoke essay outline'));
+  check('Edit Schedule saves a rename', after.body.blocks.some((x) => x.title === 'History essay outline'));
 
   // AI Assistant
   await page.goto(`${BASE}/assistant`);
@@ -103,6 +103,7 @@ try {
   check('no unexpected error', false, e.message.split('\n')[0]);
 } finally {
   await browser.close();
+  await user.remove();
 }
 
 const failed = results.filter((r) => !r.ok).length;

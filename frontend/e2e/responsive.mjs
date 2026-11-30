@@ -7,13 +7,13 @@
 // viewport, except content inside the .cal / .avail scroll containers (which must themselves fit).
 // It also drags a block on Edit Schedule and paints the Study Planner grid with real touch input
 // while those containers are scrolled sideways.
-// Screenshots go to visual/out/responsive/<route>-<width>.png. It uses the one test account
-// (e2e/testUser.mjs): its data is cleared and re-seeded through the API; the account is kept.
+// Screenshots go to visual/out/responsive/<route>-<width>.png. It registers a temporary account
+// (e2e/tempUser.mjs), fills it through the API, and deletes it at the end. The demo account is never touched.
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { resetTestUser } from './testUser.mjs';
+import { createTempUser } from './tempUser.mjs';
 
 const BASE = process.env.RESPONSIVE_BASE_URL ?? 'http://localhost:3000';
 const WIDTHS = [375, 768, 1024, 1440, 1920];
@@ -23,6 +23,7 @@ const outDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'visual', 'ou
 mkdirSync(outDir, { recursive: true });
 
 let token = null;
+let user = null;
 let lastReplanTicket = null; // from the X-Replan-Ticket header of the last task write
 
 async function api(method, path, body) {
@@ -47,7 +48,8 @@ const ymd = (days) => {
 
 // ---------- seed ----------
 async function seed() {
-  token = (await resetTestUser(BASE)).token;
+  user = await createTempUser(BASE);
+  token = user.token;
   const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   await api('PUT', '/api/settings/preferences', {
     studyHours: days.map((day) => ({ day, start: '08:00', end: '22:00' })),
@@ -268,6 +270,7 @@ try {
   extra.push({ name: 'no unexpected error', ok: false, detail: e.stack?.split('\n').slice(0, 3).join(' | ') ?? String(e) });
 } finally {
   await browser.close();
+  await user?.remove();
 }
 
 // ---------- report ----------

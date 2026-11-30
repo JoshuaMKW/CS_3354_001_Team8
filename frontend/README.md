@@ -40,19 +40,19 @@ To make a production build, run `npm run build`. It type-checks the code and wri
 | Command | What it checks |
 | :--- | :--- |
 | `npm run build` | TypeScript, then a production build |
-| `npm run responsive` | Needs `npm run dev` and the backend running. Opens every page at 375, 768, 1024, 1440 and 1920 px against the real backend, signed in as the test account (its data is cleared and filled again through the API). Fails if a page scrolls sideways, if anything sticks out past the window other than inside the calendar or the availability grid, if the top bar doesn't span the window, or if the page isn't centered. It also uses touch to drag a block on the calendar and to paint the availability grid, with each one scrolled sideways. Screenshots go to `visual/out/responsive/`. Set `RESPONSIVE_BASE_URL` to test another address (default http://localhost:3000). 64 checks. |
-| `npm run smoke` | Signs in as the test account (its data is cleared first) and uses every page against the real backend. Needs `npm run dev` and the backend running. 10 checks. |
+| `npm run responsive` | Needs `npm run dev` and the backend running. Opens every page at 375, 768, 1024, 1440 and 1920 px against the real backend, signed in as a temporary account that it fills through the API and deletes at the end. Fails if a page scrolls sideways, if anything sticks out past the window other than inside the calendar or the availability grid, if the top bar doesn't span the window, or if the page isn't centered. It also uses touch to drag a block on the calendar and to paint the availability grid, with each one scrolled sideways. Screenshots go to `visual/out/responsive/`. Set `RESPONSIVE_BASE_URL` to test another address (default http://localhost:3000). 64 checks. |
+| `npm run smoke` | Registers a temporary account, signs in, uses every page against the real backend, and deletes the account at the end. Needs `npm run dev` and the backend running. 10 checks. |
 | `npm test` | Study timer tests and the syllabus date-finding test cases |
 
-## Test account
+## Demo account
 
-There is one account for testing and for trying the app:
+There is one account for trying the app:
 
 | Email | Password |
 | :--- | :--- |
 | `student@cramberry.test` | `Cramberry123` |
 
-`npm run smoke`, `npm run responsive` and the backend's live tests (`backend/tests/live/aa_live_tests.py`) all use this account. Before they run, they clear its tasks, courses, schedule and settings. They keep the account itself, and if it doesn't exist yet, the first check to run creates it. The backend's live tests also create a second, temporary student for one privacy test and delete it when that test ends, so afterwards the test account is the only user in the database. The email and password are set in `frontend/e2e/testUser.mjs`.
+`npm run smoke` and `npm run responsive` never use it. Each one registers its own temporary account (`frontend/e2e/tempUser.mjs`) and deletes it when it finishes, so nothing they create shows up in the demo account. The backend's live tests (`backend/tests/live/aa_live_tests.py`) do use the demo account. Before each test they clear its tasks, courses, schedule and settings, and if the account doesn't exist yet, they create it. They also create a second, temporary student for one privacy test and delete it when that test ends.
 
 ## Saved on this device only
 
