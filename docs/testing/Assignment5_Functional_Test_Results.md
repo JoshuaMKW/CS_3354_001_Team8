@@ -37,13 +37,13 @@ The planner only uses study hours still ahead in the current week, so each scrip
 
 | Test case | Requirement | Test author | Tester | Result |
 | :--- | :--- | :--- | :--- | :--- |
-| TC-02-01 Signing up creates the account and signs the student in | FR-1, UC-2 | James Reid Thompson (RE) | Ahnaf Adib (AA) | Pass |
-| TC-02-02 A weak password is refused and no account is created | FR-1, UC-2 | James Reid Thompson (RE) | Ahnaf Adib (AA) | Pass |
-| TC-02-03 An email that is already registered can't be used again, whatever its case | FR-1, UC-2 | James Reid Thompson (RE) | Ahnaf Adib (AA) | Pass |
-| TC-02-04 The right email and password sign the student in | FR-1, UC-2 | James Reid Thompson (RE) | Ahnaf Adib (AA) | Pass |
-| TC-02-05 A wrong password and an unknown email get the same answer | FR-1, UC-2 | James Reid Thompson (RE) | Ahnaf Adib (AA) | Pass |
-| TC-02-06 After logging out, the session no longer works | FR-1, UC-2 | James Reid Thompson (RE) | Ahnaf Adib (AA) | Pass |
-| TC-02-07 Made-up tokens are refused, and a session expires after 7 days | FR-1, UC-2 | James Reid Thompson (RE) | Ahnaf Adib (AA) | Pass |
+| TC-02-01 Signing up creates the account and signs the student in | UC-2; every user has a unique login | James Reid Thompson (RE) | Ahnaf Adib (AA) | Pass |
+| TC-02-02 A weak password is refused and no account is created | UC-2; every user has a unique login | James Reid Thompson (RE) | Ahnaf Adib (AA) | Pass |
+| TC-02-03 An email that is already registered can't be used again, whatever its case | UC-2; every user has a unique login | James Reid Thompson (RE) | Ahnaf Adib (AA) | Pass |
+| TC-02-04 The right email and password sign the student in | UC-2; every user has a unique login | James Reid Thompson (RE) | Ahnaf Adib (AA) | Pass |
+| TC-02-05 A wrong password and an unknown email get the same answer | UC-2; every user has a unique login | James Reid Thompson (RE) | Ahnaf Adib (AA) | Pass |
+| TC-02-06 After logging out, the session no longer works | UC-2; every user has a unique login | James Reid Thompson (RE) | Ahnaf Adib (AA) | Pass |
+| TC-02-07 Made-up tokens are refused, and a session expires after 7 days | UC-2; every user has a unique login | James Reid Thompson (RE) | Ahnaf Adib (AA) | Pass |
 
 TC-02-07 moves one session's `expires_at` in the Supabase `sessions` table to 2 minutes before and 1 minute after the 7-day limit, and checks that the server accepts and then refuses it.
 
@@ -93,14 +93,14 @@ Failures:
 
 | Test case | Requirement | Test author | Tester | Result |
 | :--- | :--- | :--- | :--- | :--- |
-| TC-05-01 Generate a conflict-free weekly plan | UC-5, FR-16 | Nishanth Kandula (NK) | Ahnaf Adib (AA) | Pass |
-| TC-05-02 Insufficient time before deadline | UC-5, FR-16 | Nishanth Kandula (NK) | Ahnaf Adib (AA) | Fail |
-| TC-05-03 Reject reversed availability hours | UC-5, FR-16 | Nishanth Kandula (NK) | Ahnaf Adib (AA) | Pass |
-| TC-05-04 Sync tasks, calendar, and AI schedule | UC-5, FR-16 | Nishanth Kandula (NK) | Ahnaf Adib (AA) | Pass |
-| TC-07-01 Answer a saved task question | UC-7, FR-20 | Nishanth Kandula (NK) | Ahnaf Adib (AA) | Fail |
-| TC-07-02 Move a study block through chat | UC-7, FR-20 | Nishanth Kandula (NK) | Ahnaf Adib (AA) | Fail |
-| TC-07-03 Reject a nonexistent task update | UC-7, FR-20 | Nishanth Kandula (NK) | Ahnaf Adib (AA) | Pass |
-| TC-07-04 Create and schedule a task via chat | UC-7, FR-20 | Nishanth Kandula (NK) | Ahnaf Adib (AA) | Fail |
+| TC-05-01 Generate a conflict-free weekly plan | UC-5; the AI builds daily and weekly study schedules from tasks, deadlines and availability | Nishanth Kandula (NK) | Ahnaf Adib (AA) | Pass |
+| TC-05-02 Insufficient time before deadline | UC-5; the AI builds daily and weekly study schedules from tasks, deadlines and availability | Nishanth Kandula (NK) | Ahnaf Adib (AA) | Fail |
+| TC-05-03 Reject reversed availability hours | UC-5; the AI builds daily and weekly study schedules from tasks, deadlines and availability | Nishanth Kandula (NK) | Ahnaf Adib (AA) | Pass |
+| TC-05-04 Sync tasks, calendar, and AI schedule | UC-5; the AI builds daily and weekly study schedules from tasks, deadlines and availability | Nishanth Kandula (NK) | Ahnaf Adib (AA) | Pass |
+| TC-07-01 Answer a saved task question | UC-7; the AI chatbot answers questions about assignments and schedules | Nishanth Kandula (NK) | Ahnaf Adib (AA) | Fail |
+| TC-07-02 Move a study block through chat | UC-7; the AI chatbot works as a shortcut to create tasks or edit the schedule | Nishanth Kandula (NK) | Ahnaf Adib (AA) | Fail |
+| TC-07-03 Reject a nonexistent task update | UC-7; the AI chatbot works as a shortcut to create tasks or edit the schedule | Nishanth Kandula (NK) | Ahnaf Adib (AA) | Pass |
+| TC-07-04 Create and schedule a task via chat | UC-7; the AI chatbot works as a shortcut to create tasks or edit the schedule | Nishanth Kandula (NK) | Ahnaf Adib (AA) | Fail |
 
 Each case enters a fixed class as personal time in the study preferences. The chat cases use the AI Assistant page's message box, `POST /api/agent/chat`.
 
@@ -113,12 +113,12 @@ Failures:
 
 | Test case | Requirement | Test author | Tester | Result |
 | :--- | :--- | :--- | :--- | :--- |
-| TC-15-01 Save valid study preferences | UC-15, FR-7, NFR-2 | Joshua Alston (JA) | Ahnaf Adib (AA) | Pass |
+| TC-15-01 Save valid study preferences | UC-15; students can add constraints to the schedule maker; study settings are easy to revise | Joshua Alston (JA) | Ahnaf Adib (AA) | Pass |
 | TC-15-02 Personal time conflict | UC-15 CheckForConflicts() exception | Joshua Alston (JA) | Ahnaf Adib (AA) | Pass |
 | TC-15-03 Break longer than session | UC-15 validation | Joshua Alston (JA) | Ahnaf Adib (AA) | Pass |
-| TC-15-04 Schedule follows preferences | UC-15 and UC-5, FR-16 | Joshua Alston (JA) | Ahnaf Adib (AA) | Pass |
-| TC-16-01 Opt in to email reminders | UC-16, FR-12 | Joshua Alston (JA) | Ahnaf Adib (AA) | Pass |
-| TC-16-03 Invalid phone number | UC-16, FR-12 | Joshua Alston (JA) | Ahnaf Adib (AA) | Pass |
+| TC-15-04 Schedule follows preferences | UC-15 and UC-5; the AI builds daily and weekly study schedules from tasks, deadlines and availability | Joshua Alston (JA) | Ahnaf Adib (AA) | Pass |
+| TC-16-01 Opt in to email reminders | UC-16; students can opt in to email or phone notifications | Joshua Alston (JA) | Ahnaf Adib (AA) | Pass |
+| TC-16-03 Invalid phone number | UC-16; students can opt in to email or phone notifications | Joshua Alston (JA) | Ahnaf Adib (AA) | Pass |
 
 These cases run on the Study Planner settings, Create Schedule, View Schedule and Notifications pages in Chromium, and check the `study_preferences` and `notification_settings` rows in Supabase.
 

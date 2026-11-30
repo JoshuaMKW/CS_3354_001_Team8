@@ -3,7 +3,7 @@
 **Project:** Cramberry (Group 8)
 **Test author:** Ahnaf Adib (AA)
 **Use cases covered:** UC-10 Process Scheduling Request, UC-11 Save/Retrieve Student Data, UC-12 Validate AI Response
-**Requirements covered:** FR-27, FR-28, FR-29, NFR-18, NFR-19
+**Requirements covered:** the backend receives and validates tasks, deadlines and study preferences; the backend saves, reads and updates student data in Supabase; the backend checks the AI's schedule and saves it only if it is valid; 95% of API requests finish within 2 seconds, not counting AI; students can't reach each other's data.
 
 IDs follow the team's `TC-<use case>-<n>` scheme. The Assignment 5 tests below run against the live application; the Assignment 4 unit tests after them use in-memory fakes. Each test case has the fields from the assignment: test case ID, purpose/scenario, preconditions, inputs and system conditions, test data, steps, expected result, creator, actual result and Pass/Fail/Not Run.
 
@@ -43,14 +43,14 @@ BASE_BAD_AI=http://127.0.0.1:8091 python3 tests/live/aa_live_tests.py
 
 | Test case | Type | Requirement | Result |
 | :--- | :--- | :--- | :--- |
-| TC-10-02 Valid Scheduling Request Is Planned | Functional | FR-27 | **Pass** |
-| TC-10-03 Invalid Input Is Rejected | Functional | FR-27 | **Pass** |
-| TC-10-04 Request Without Preferences Is Refused | Functional | FR-27 | **Pass** |
-| TC-11-02 Data Is Saved, Updated and Read Back | Functional | FR-28 | **Pass** |
-| TC-12-02 AI Schedule Is Validated and Saved | Functional | FR-29 | **Pass** |
-| TC-12-03 AI Failure Falls Back to a Valid Plan | Functional | FR-29, NFR-15 | **Pass** |
-| TC-NFR18-02 API Response Time on Supabase | Non-functional | NFR-18 | **Pass** |
-| TC-NFR19-02 Students Can't Reach Each Other's Data | Non-functional | NFR-19 | **Pass** |
+| TC-10-02 Valid Scheduling Request Is Planned | Functional | The backend receives and validates tasks, deadlines and study preferences | **Pass** |
+| TC-10-03 Invalid Input Is Rejected | Functional | The backend receives and validates tasks, deadlines and study preferences | **Pass** |
+| TC-10-04 Request Without Preferences Is Refused | Functional | The backend receives and validates tasks, deadlines and study preferences | **Pass** |
+| TC-11-02 Data Is Saved, Updated and Read Back | Functional | The backend saves, reads and updates student data in Supabase | **Pass** |
+| TC-12-02 AI Schedule Is Validated and Saved | Functional | The backend checks the AI's schedule and saves it only if it is valid | **Pass** |
+| TC-12-03 AI Failure Falls Back to a Valid Plan | Functional | The backend checks the AI's schedule and saves it only if it is valid; an AI failure doesn't stop students viewing or editing saved schedules | **Pass** |
+| TC-NFR18-02 API Response Time on Supabase | Non-functional | 95% of API requests finish within 2 seconds, not counting AI | **Pass** |
+| TC-NFR19-02 Students Can't Reach Each Other's Data | Non-functional | Students can't reach each other's data | **Pass** |
 
 **8 run, 8 Pass, 0 Fail, 0 Not Run.**
 
@@ -61,7 +61,7 @@ BASE_BAD_AI=http://127.0.0.1:8091 python3 tests/live/aa_live_tests.py
 | Field | Value |
 | :--- | :--- |
 | **Purpose / scenario** | Successful flow. A student with preferences and tasks asks for a plan, and the AI makes it. |
-| **Requirement** | FR-27 |
+| **Requirement** | The backend receives and validates tasks, deadlines and study preferences |
 | **Preconditions** | Student registered and signed in; preferences saved. |
 | **Inputs and system conditions** | `POST /api/agent/generate` with an empty body. |
 | **Test data** | Task 1 "CS 3354 Assignment 5 report", assignment, due in 2 days at 23:59 UTC, 180 min, priority 1. Task 2 "MATH 2418 Exam 3", exam, due in 4 days, 120 min, priority 2. |
@@ -76,7 +76,7 @@ BASE_BAD_AI=http://127.0.0.1:8091 python3 tests/live/aa_live_tests.py
 | Field | Value |
 | :--- | :--- |
 | **Purpose / scenario** | Invalid input. Bad task data never reaches the planner or the database. |
-| **Requirement** | FR-27 |
+| **Requirement** | The backend receives and validates tasks, deadlines and study preferences |
 | **Preconditions** | Student registered and signed in, no tasks. |
 | **Inputs and system conditions** | `POST /api/tasks` five times with bad data; `POST /api/agent/generate` with a bad day. |
 | **Test data** | (a) no title; (b) `dueAt` "next friday"; (c) `estimatedMinutes` 0; (d) `priority` 5; (e) `type` "party"; (f) generate with `{"day": "Funday"}`. |
@@ -91,7 +91,7 @@ BASE_BAD_AI=http://127.0.0.1:8091 python3 tests/live/aa_live_tests.py
 | Field | Value |
 | :--- | :--- |
 | **Purpose / scenario** | Alternative flow. The student hasn't set study preferences, so there's nothing to plan around. |
-| **Requirement** | FR-27 |
+| **Requirement** | The backend receives and validates tasks, deadlines and study preferences |
 | **Preconditions** | Student registered and signed in; no preferences saved. |
 | **Inputs and system conditions** | `POST /api/agent/generate`. |
 | **Test data** | One task, "HIST 1301 Essay", due in 3 days. |
@@ -106,7 +106,7 @@ BASE_BAD_AI=http://127.0.0.1:8091 python3 tests/live/aa_live_tests.py
 | Field | Value |
 | :--- | :--- |
 | **Purpose / scenario** | Successful flow. A student's changes are stored in Supabase and come back unchanged. |
-| **Requirement** | FR-28 |
+| **Requirement** | The backend saves, reads and updates student data in Supabase |
 | **Preconditions** | Student registered and signed in. |
 | **Inputs and system conditions** | `PUT /api/settings/preferences`, `POST /api/tasks`, `PATCH /api/tasks/{id}`, `PUT /api/tasks/{id}/status`, `GET /api/tasks/{id}`, `GET /api/settings/preferences`. |
 | **Test data** | New task "CS 3354 Project demo", due in 5 days, 90 min, priority 2. Changes: 150 min, priority 1, notes "practice the demo twice", status IN_PROGRESS. |
@@ -121,7 +121,7 @@ BASE_BAD_AI=http://127.0.0.1:8091 python3 tests/live/aa_live_tests.py
 | Field | Value |
 | :--- | :--- |
 | **Purpose / scenario** | Successful flow. Only an AI schedule that passes every check is stored. The test re-checks the saved schedule itself instead of trusting the server's validator. |
-| **Requirement** | FR-29 |
+| **Requirement** | The backend checks the AI's schedule and saves it only if it is valid |
 | **Preconditions** | TC-10-02 has just generated a plan. |
 | **Inputs and system conditions** | `GET /api/schedule`; Supabase `study_blocks` and `generation_runs`. |
 | **Test data** | The plan from TC-10-02. |
@@ -136,7 +136,7 @@ BASE_BAD_AI=http://127.0.0.1:8091 python3 tests/live/aa_live_tests.py
 | Field | Value |
 | :--- | :--- |
 | **Purpose / scenario** | Invalid AI response. The AI call fails, and the student still gets a valid plan from the local planner. |
-| **Requirement** | FR-29, NFR-15 |
+| **Requirement** | The backend checks the AI's schedule and saves it only if it is valid; an AI failure doesn't stop students viewing or editing saved schedules |
 | **Preconditions** | The failure server (port 8091) is running with a model name OpenRouter doesn't know. |
 | **Inputs and system conditions** | `POST /api/agent/generate`, `GET /api/agent/runs`, `GET /api/schedule` on the failure server. |
 | **Test data** | One task, "PHYS 2325 Lab report", due in 3 days, 120 min. |
@@ -153,7 +153,7 @@ BASE_BAD_AI=http://127.0.0.1:8091 python3 tests/live/aa_live_tests.py
 | Field | Value |
 | :--- | :--- |
 | **Purpose / scenario** | TC-NFR18-01 measured the backend alone with in-memory fakes. This repeats it against the real server and database. |
-| **Requirement** | NFR-18: at least 95% of standard backend API requests complete within 2 seconds, excluding AI generation. |
+| **Requirement** | At least 95% of standard backend API requests complete within 2 seconds, excluding AI generation. |
 | **Acceptance criterion** | p95 of 500 requests **< 2,000 ms**, at least 95% under 2 s, no failures. |
 | **Preconditions** | One student with preferences and 20 tasks. |
 | **Inputs and system conditions** | 500 requests, one at a time, rotating through `GET /api/tasks`, `GET /api/tasks/{id}`, `PATCH /api/tasks/{id}`, `GET /api/settings/preferences`, `GET /api/schedule`, `GET /api/dashboard`. Each is timed from send to full response on the client. |
@@ -174,14 +174,14 @@ Per endpoint (ms):
 
 Nearly all of this time is the round trip between the laptop and Supabase: each database query is a network call, and the server's own work measured under 1 ms in TC-NFR18-01. Endpoints that run more queries (`PATCH`, the dashboard) take longer. A server hosted in the same region as the database would be faster.
 
-AI generation is excluded from NFR-18. For reference, TC-10-02 took 3,184 ms, and 10 back-to-back generations took 2,913–3,455 ms. All 10 were accepted from the AI, against the 10 s limit in NFR-6.
+AI generation is excluded from the 2-second requirement. For reference, TC-10-02 took 3,184 ms, and 10 back-to-back generations took 2,913–3,455 ms. All 10 were accepted from the AI, against the requirement that a schedule is generated within 10 seconds.
 
 #### TC-NFR19-02: Students Can't Reach Each Other's Data
 
 | Field | Value |
 | :--- | :--- |
 | **Purpose / scenario** | Student B tries to read and change student A's data through every route that takes an ID. |
-| **Requirement** | NFR-19: database operations prevent unauthorized access to other students' information. |
+| **Requirement** | Database operations prevent unauthorized access to other students' information. |
 | **Acceptance criterion** | **100%** of cross-student attempts refused; A's data unchanged in Supabase. |
 | **Preconditions** | Students A and B registered. A has a course "CS 3354" and a task "A's private essay" in it. |
 | **Inputs and system conditions** | As B: `GET`, `PATCH`, `PUT …/status` and `DELETE` on A's task; `PATCH` A's course; `POST` a task under A's course. With no token; with a made-up token; with A's token after logging out. |
@@ -222,11 +222,11 @@ cmake --build backend/build
 
 | Test case | Type | Requirement | Status |
 | :--- | :--- | :--- | :--- |
-| TC-10-01 Valid Request Is Accepted | Functional | FR-27 | Pass |
-| TC-11-01 Save and Update Own Records | Functional | FR-28 | Pass |
-| TC-12-01 Schedule That Breaks the Rules Is Rejected | Functional | FR-29 | Pass |
-| TC-NFR18-01 Backend API Response Time | Non-functional | NFR-18 | Pass |
-| TC-NFR19-01 Students Can't Reach Each Other's Data | Non-functional | NFR-19 | Pass |
+| TC-10-01 Valid Request Is Accepted | Functional | The backend receives and validates tasks, deadlines and study preferences | Pass |
+| TC-11-01 Save and Update Own Records | Functional | The backend saves, reads and updates student data in Supabase | Pass |
+| TC-12-01 Schedule That Breaks the Rules Is Rejected | Functional | The backend checks the AI's schedule and saves it only if it is valid | Pass |
+| TC-NFR18-01 Backend API Response Time | Non-functional | 95% of API requests finish within 2 seconds, not counting AI | Pass |
+| TC-NFR19-01 Students Can't Reach Each Other's Data | Non-functional | Students can't reach each other's data | Pass |
 
 ---
 
@@ -248,7 +248,7 @@ Stored tasks used by the UC-10 test:
 | Field | Value |
 | :--- | :--- |
 | **Purpose / scenario** | Successful flow. A valid request is accepted and forwarded to the Schedule System. |
-| **Requirement** | FR-27 |
+| **Requirement** | The backend receives and validates tasks, deadlines and study preferences |
 | **Preconditions** | student-a is signed in. The two stored tasks above exist. The Schedule System is available. |
 | **Inputs and system conditions** | `POST /api/schedule` as student-a. |
 | **Test data** | tasks = [{t-essay, "2026-11-20T23:59", 240}, {t-quiz, "2026-11-18T09:00", 120}]; study hours Mon–Fri 16:00–21:00; 60 min sessions; 15 min breaks; 180 min/day max. |
@@ -279,7 +279,7 @@ Stored records used by the UC-11 test:
 | Field | Value |
 | :--- | :--- |
 | **Purpose / scenario** | Successful flow (update and create). Changes are saved and still there after a reload. |
-| **Requirement** | FR-28 |
+| **Requirement** | The backend saves, reads and updates student data in Supabase |
 | **Preconditions** | student-a is signed in. Stored records as above. |
 | **Inputs and system conditions** | `PATCH /api/data/rec-a1`, `GET /api/data/rec-a1`, `POST /api/data`. |
 | **Test data** | Changes {status: "Completed", estimatedMinutes: "180"}; new assignment {title: "CS 3354 Quiz 5", dueDate: "2026-11-23T09:00"}. |
@@ -305,7 +305,7 @@ The UC-12 test uses this request: student-a, submitted at now, tasks **t-quiz** 
 | Field | Value |
 | :--- | :--- |
 | **Purpose / scenario** | Invalid input. The JSON is well formed, but the schedule itself is wrong. |
-| **Requirement** | FR-29 |
+| **Requirement** | The backend checks the AI's schedule and saves it only if it is valid |
 | **Preconditions** | Gemini returns a six-event reply with logic errors. |
 | **Inputs and system conditions** | generateSchedule(request). |
 | **Test data** | Event 1 t-quiz 18 Nov 08:00–10:00 (ends after the 09:00 deadline); Event 2 t-quiz 16 Nov 18:00–19:00; Event 3 t-essay 16 Nov 18:30–19:30 (overlaps event 2); Event 4 t-lab (unknown task); Event 5 t-essay 17 Nov 21:00–20:00 (ends before it starts); Event 6 t-essay 15 Nov 10:00–11:00 (in the past). |
@@ -324,7 +324,7 @@ The UC-12 test uses this request: student-a, submitted at now, tasks **t-quiz** 
 | Field | Value |
 | :--- | :--- |
 | **Purpose / scenario** | Measure how long standard backend requests take. |
-| **Requirement** | NFR-18: at least 95% of standard backend API requests complete within 2 seconds, excluding AI generation. |
+| **Requirement** | At least 95% of standard backend API requests complete within 2 seconds, excluding AI generation. |
 | **Acceptance criterion** | 95th percentile (p95) of 1,000 requests **< 2,000 ms**. |
 | **Preconditions** | 40 stored tasks and 40 stored assignment records for student-a. |
 | **Inputs and system conditions** | 1,000 requests, rotating through: UC-10 process a 40-task request; UC-11 list assignments; UC-11 update a record; UC-12 validate a 40-event AI reply. Each request is timed separately with a monotonic clock. |
@@ -340,7 +340,7 @@ The UC-12 test uses this request: student-a, submitted at now, tasks **t-quiz** 
 | Field | Value |
 | :--- | :--- |
 | **Purpose / scenario** | Every student tries to read and change every other student's records. |
-| **Requirement** | NFR-19: database operations prevent unauthorized access to other students' information. |
+| **Requirement** | Database operations prevent unauthorized access to other students' information. |
 | **Acceptance criterion** | **100%** of cross-student reads and writes are refused (403), and no data changes. |
 | **Preconditions** | 3 students, 3 assignment records each. |
 | **Inputs and system conditions** | GET and PATCH on every other student's record; PATCH trying to set `ownerId` to another student; list as each student; a UC-10 request naming another student's task, both with a correct task source and with a broken one that ignores the student ID. |
@@ -357,18 +357,18 @@ The UC-12 test uses this request: student-a, submitted at now, tasks **t-quiz** 
 
 ### Functional RTM
 
-| Requirement ID | Requirement | Use case ID | Test case IDs |
-| :--- | :--- | :--- | :--- |
-| FR-27 | Backend API routes receive and validate student tasks, deadlines and scheduling preferences. | UC-10 | TC-10-01, TC-10-02, TC-10-03, TC-10-04 |
-| FR-28 | Store, retrieve and update student schedules, assignments and preferences using Supabase. | UC-11 | TC-11-01, TC-11-02 |
-| FR-29 | Validate AI-generated responses, handle invalid outputs and save processed schedules to the database. | UC-12 | TC-12-01, TC-12-02, TC-12-03 |
+| Requirement | Use case ID | Test case IDs |
+| :--- | :--- | :--- |
+| Backend API routes receive and validate student tasks, deadlines and scheduling preferences. | UC-10 | TC-10-01, TC-10-02, TC-10-03, TC-10-04 |
+| Store, retrieve and update student schedules, assignments and preferences using Supabase. | UC-11 | TC-11-01, TC-11-02 |
+| Validate AI-generated responses, handle invalid outputs and save processed schedules to the database. | UC-12 | TC-12-01, TC-12-02, TC-12-03 |
 
 ### Non-Functional RTM
 
-| Requirement ID | Requirement | Feature / system scope | Related use cases | Test case IDs |
-| :--- | :--- | :--- | :--- | :--- |
-| NFR-18 | ≥ 95% of standard backend API requests complete within 2 s, excluding AI generation. | Backend API System (all routes) | UC-10, UC-11, UC-12 | TC-NFR18-01, TC-NFR18-02 |
-| NFR-19 | Database operations prevent access to other students' data and keep data consistent if an operation fails. | Database layer / Backend API System | UC-10, UC-11 | TC-NFR19-01, TC-NFR19-02 |
+| Requirement | Feature / system scope | Related use cases | Test case IDs |
+| :--- | :--- | :--- | :--- |
+| ≥ 95% of standard backend API requests complete within 2 s, excluding AI generation. | Backend API System (all routes) | UC-10, UC-11, UC-12 | TC-NFR18-01, TC-NFR18-02 |
+| Database operations prevent access to other students' data and keep data consistent if an operation fails. | Database layer / Backend API System | UC-10, UC-11 | TC-NFR19-01, TC-NFR19-02 |
 
 ---
 

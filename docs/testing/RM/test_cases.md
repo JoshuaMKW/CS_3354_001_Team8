@@ -22,8 +22,8 @@ Drogon 1.9.14, GoogleTest, in-memory SQLite.
 | ID | Requirement | Input | Expected Result | Actual Result | Status |
 |---|---|---|---|---|---|
 | TC-13-01 | UC-13 | Complete and reopen task | Status and completion timestamp update | Matched expected | Pass |
-| TC-13-05 | FR-24 | Course, date and status filters | Only matching tasks returned | Matched expected | Pass |
-| TC-13-06 | FR-26 | Past-due incomplete task | Task identified as overdue | Matched expected | Pass |
+| TC-13-05 | Students can filter tasks by course or date | Course, date and status filters | Only matching tasks returned | Matched expected | Pass |
+| TC-13-06 | The app shows overdue tasks | Past-due incomplete task | Task identified as overdue | Matched expected | Pass |
 | TC-14-01 | UC-14 | Completed, overdue and upcoming tasks | Correct weekly categories | Matched expected | Pass |
 | TC-RM-05 | Task validation | Invalid title, priority and estimate | Invalid inputs rejected | Matched expected | Pass |
 | TC-RM-06 | Course management | Delete course containing tasks | Tasks preserved | Matched expected | Pass |
@@ -33,7 +33,7 @@ Integrated backend suite: 58/58 passed.
 
 ## Non-Functional Testing
 
-NFR-15: AI Service Isolation
+An AI failure doesn't stop students viewing or editing saved schedules
 
 Simulated AI failure using the automated AgentTest suite.
 The local planner remained functional, and an existing

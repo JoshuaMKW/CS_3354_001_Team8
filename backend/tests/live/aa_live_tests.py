@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AA (Ahnaf Adib) live tests for Assignment 5: UC-10, UC-11, UC-12, NFR-18, NFR-19.
+"""AA (Ahnaf Adib) live tests for Assignment 5: UC-10, UC-11, UC-12, response time and data privacy.
 
 Runs against a running cramberry_server connected to Supabase, then checks the rows in
 the database directly. Every test uses the one test account (student@cramberry.test).
@@ -301,7 +301,7 @@ def tc_12_03():
        f"{len(sched['blocks'])} blocks saved, rule problems={problems or 'none'}, {ms:.0f} ms", {"student": s["email"]})
 
 
-# ---------------------------------------------------------------- NFR-18
+# ---------------------------------------------------------------- response time
 
 def tc_nfr18_02(n=500):
     s = register("nfr18")
@@ -337,7 +337,7 @@ def tc_nfr18_02(n=500):
        f"{within:.1f}% under 2 s, {failures} failures", {"per_endpoint_ms": summary, "student": s["email"]})
 
 
-# ---------------------------------------------------------------- NFR-19
+# ---------------------------------------------------------------- data privacy
 
 def tc_nfr19_02():
     a, b = register("nfr19-a"), register_temporary("nfr19-b")

@@ -1,8 +1,8 @@
 # Cramberry Frontend
 
-The web app for Cramberry, a study planner: students enter their courses, tasks and deadlines, and Cramberry builds a weekly study schedule with AI. It is built with React 18, TypeScript and Vite. The pages follow the site map in the team's SE Document, and the look comes from our Study Planner Settings and Edit Schedule wireframes (copies are in `design/`).
+The web app for Cramberry, a study planner: students enter their courses, tasks and deadlines, and Cramberry builds a weekly study schedule with AI. It is built with React 18, TypeScript and Vite. The pages follow the site map in the team's SE Document, and the look comes from our Study Planner Settings and Edit Schedule wireframes.
 
-The stylesheet, `src/styles/base.css`, uses the wireframes' colors, font and class names, and it resizes with the window (requirement FR 11). At 1280 px wide the pages look like the wireframes, which `npm run visual` checks. On narrower screens, two-column pages become one column below 1100 px, and phones get 16 px side margins and a menu that wraps onto more lines. The week calendar and the availability grid scroll sideways inside their own border. On screens wider than 1280 px, the page is centered and the top bar spans the whole window.
+The stylesheet, `src/styles/base.css`, uses the wireframes' colors, font and class names, and it resizes with the window. At 1280 px wide the pages follow the wireframes. On narrower screens, two-column pages become one column below 1100 px, and phones get 16 px side margins and a menu that wraps onto more lines. The week calendar and the availability grid scroll sideways inside their own border. On screens wider than 1280 px, the page is centered and the top bar spans the whole window.
 
 ## Run
 
@@ -26,7 +26,7 @@ To make a production build, run `npm run build`. It type-checks the code and wri
 | Route | Page | Site map |
 | :--- | :--- | :--- |
 | `/login`, `/signup` | Sign in, create account | Login, Signup |
-| `/` | Today's blocks, upcoming and overdue tasks, weekly report, study timer (by Risha Mothukuru, FR-25) | Home |
+| `/` | Today's blocks, upcoming and overdue tasks, weekly report, study timer (by Risha Mothukuru) | Home |
 | `/schedule` | Week view, .ics export | View Schedule |
 | `/schedule/edit` | Drag, resize, edit, remove blocks; Ask AI to adjust (our wireframe) | Edit Schedule |
 | `/schedule/create` | Courses and tasks, generate the week's plan | Create Schedule: Manual Creation and Auto Create |

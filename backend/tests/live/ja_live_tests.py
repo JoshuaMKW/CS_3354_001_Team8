@@ -631,13 +631,13 @@ if __name__ == "__main__":
     start_frontend(API)
     report = Report("JA", "Joshua Alston (JA)", "JA live test results: UC-15 and UC-16")
     reqs = {
-        "TC-15-01": "UC-15, FR-7, NFR-2",
+        "TC-15-01": "UC-15; students can add constraints to the schedule maker; study settings are easy to revise",
         "TC-15-02": "UC-15 CheckForConflicts() exception, Show Conflict",
         "TC-15-03": "UC-15 validation, break not longer than a session",
-        "TC-15-04": "UC-15 and UC-5, FR-16",
-        "TC-16-01": "UC-16, FR-12",
-        "TC-16-02": "UC-16, FR-13",
-        "TC-16-03": "UC-16 ValidatePreferences() exception, FR-12",
+        "TC-15-04": "UC-15 and UC-5; the AI builds daily and weekly study schedules from tasks, deadlines and availability",
+        "TC-16-01": "UC-16; students can opt in to email or phone notifications",
+        "TC-16-02": "UC-16; students can leave the notification system",
+        "TC-16-03": "UC-16 ValidatePreferences() exception; students can opt in to email or phone notifications",
         "TC-16-04": "UC-16 timed alerts",
     }
     titles = {

@@ -26,9 +26,9 @@ from live_common import call, db, delete_student, new_student, start_server, Rep
 PORT = 8102
 OFFSET = -360
 TAG = "nk"
-UC5 = "UC-5 Generate AI Study Schedule, FR-16 (AI builds daily and weekly study schedules from tasks, deadlines and availability)"
-UC7_ASK = "UC-7 Interact with AI Chatbot, FR-20 (chatbot answers questions about assignments and schedules)"
-UC7_DO = "UC-7 Interact with AI Chatbot, FR-20 (chatbot as a shortcut to create tasks or edit the schedule)"
+UC5 = "UC-5 Generate AI Study Schedule; the AI builds daily and weekly study schedules from tasks, deadlines and availability"
+UC7_ASK = "UC-7 Interact with AI Chatbot; the AI chatbot answers questions about assignments and schedules"
+UC7_DO = "UC-7 Interact with AI Chatbot; the AI chatbot works as a shortcut to create tasks or edit the schedule"
 CHAT_PATH = "POST /api/agent/chat, the message box on the AI Assistant page"
 CONFIRM = re.compile(r"\b(confirm|shall i|should i|do you want|would you like)\b", re.I)
 DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]

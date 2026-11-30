@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""RE (James Reid Thompson) live tests for Assignment 5: UC-2 User logging in, FR-1.
+"""RE (James Reid Thompson) live tests for Assignment 5: UC-2 User logging in.
 
 Runs TC-02-01 to TC-02-07 from tests/test_re_login.cpp against a cramberry_server it starts
 on port 8104, connected to Supabase, and checks the students and sessions rows directly.
@@ -21,7 +21,7 @@ import urllib.request
 from live_common import RUN_ID, Report, call, db, start_server
 
 PORT = 8104
-REQ = 'FR-1 "Log in system with unique logins for users", UC-2 User logging in'
+REQ = 'UC-2 User logging in; every user has a unique login'
 PASSWORD = "Password12"
 
 base = None

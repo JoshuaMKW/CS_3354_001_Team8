@@ -24,7 +24,7 @@ Every test runs against the stack in the SOW/WOW: the Next.js app on a Vercel pr
 | **Test author** | Joshua Alston (JA) |
 | **Use case** | UC-15 Manage Study Preferences |
 | **Test level** | System (end to end) |
-| **Requirement** | FR-7: The system shall let students add constraints to the schedule maker. NFR-2: Students shall be able to revise schedule requirements conveniently. |
+| **Requirement** | The system shall let students add constraints to the schedule maker. Students shall be able to revise schedule requirements conveniently. |
 | **Preconditions** | The test student is signed in and has default study preferences. The student has no accepted schedule yet. The student is on *Study Planner → Set Study Settings*. |
 | **Test steps** | 1. Mark Mon, Wed and Fri from 4:00 PM to 7:00 PM as study hours. <br>2. Set *Most study per day* to 3 hours and *Session length* to 60 min. <br>3. Set *Break after each session* to 15 min. <br>4. Add personal time on Sun from 6:00 PM to 7:00 PM. <br>5. Click **Save settings**. <br>6. Reload the page. <br>7. Check the student's `PlannerSettings` row in Supabase. |
 | **Expected result** | A save confirmation appears. After the reload, every value from steps 1–4 is still shown. The `PlannerSettings` row for this student holds the same values, and no other student's row has changed. |
@@ -69,7 +69,7 @@ Every test runs against the stack in the SOW/WOW: the Next.js app on a Vercel pr
 | **Test author** | Joshua Alston (JA) |
 | **Use case** | UC-15 Manage Study Preferences → UC-5 Generate AI Study Schedule (*include*) |
 | **Test level** | Integration (User Profile System + AI Scheduling System via Gemini) |
-| **Requirement** | FR-16: The AI shall generate daily and weekly study schedules based on the student's tasks, deadlines and availability. UC-15: The AI Scheduling System shall follow the student's saved study preferences. |
+| **Requirement** | The AI shall generate daily and weekly study schedules based on the student's tasks, deadlines and availability. UC-15: The AI Scheduling System shall follow the student's saved study preferences. |
 | **Preconditions** | The test student is signed in. Saved preferences: study hours are Mon–Fri from 4:00 PM to 7:00 PM, *Most study per day* = 2 hours, *Session length* = 60 min, *Break* = 15 min, and personal time is Wed from 5:00 PM to 6:00 PM. The student has three incomplete assignments due within the next 7 days. |
 | **Test steps** | 1. Open *Study Planner* and click **Generate New Plan**. <br>2. Review the generated draft schedule. <br>3. Check each study block against the saved preferences. |
 | **Expected result** | Every study block falls on Mon–Fri between 4:00 PM and 7:00 PM. No block overlaps Wed from 5:00 PM to 6:00 PM. No day has more than 2 hours of study, and no block is longer than 60 min. There are at least 15 min between back-to-back blocks. All three assignments are scheduled before their due dates. |
@@ -92,7 +92,7 @@ Every test runs against the stack in the SOW/WOW: the Next.js app on a Vercel pr
 | **Test author** | Joshua Alston (JA) |
 | **Use case** | UC-16 Update Notification Settings (*[validated]* path) |
 | **Test level** | System |
-| **Requirement** | FR-12: The system shall provide an opt-in email and/or phone number notification system. |
+| **Requirement** | The system shall provide an opt-in email and/or phone number notification system. |
 | **Preconditions** | The test student is signed in with a verified test email address. Notifications are off. The student is on *Account → Notifications*. |
 | **Test steps** | 1. Turn on **Enable Notifications**. <br>2. Under *Notification Sources*, turn on **Email**. <br>3. Turn on **Deadline Reminders** and set it to 1 Day. <br>4. Click **Save**. <br>5. Reload the page. <br>6. Check the student's notification settings row in Supabase. |
 | **Expected result** | A confirmation message appears. After the reload, Enable Notifications, Email and Deadline Reminders (1 Day) are still on. The database row matches what was saved. |
@@ -107,7 +107,7 @@ Every test runs against the stack in the SOW/WOW: the Next.js app on a Vercel pr
 | **Test author** | Joshua Alston (JA) |
 | **Use case** | UC-16 Update Notification Settings |
 | **Test level** | System |
-| **Requirement** | FR-13: The system shall let the student remove themselves from the notification system. |
+| **Requirement** | The system shall let the student remove themselves from the notification system. |
 | **Preconditions** | The test student is signed in. Notifications are on with Email and Desktop Notification as sources, and Deadline Reminders is set to 1 Day. An assignment "Test HW 2" is due 24 hours and 10 minutes from now. The test inbox is empty. |
 | **Test steps** | 1. Open *Account → Notifications*. <br>2. Turn off **Enable Notifications**. <br>3. Click **Save**. <br>4. Wait until 30 minutes past the time the "Test HW 2" reminder would have been sent. <br>5. Check the test inbox and the browser's desktop notifications. |
 | **Expected result** | A confirmation message appears and the settings show notifications as off. No email or desktop notification about "Test HW 2" is sent. |
@@ -122,7 +122,7 @@ Every test runs against the stack in the SOW/WOW: the Next.js app on a Vercel pr
 | **Test author** | Joshua Alston (JA) |
 | **Use case** | UC-16 Update Notification Settings (ValidatePreferences() → *[exception]* Show Error) |
 | **Test level** | System |
-| **Requirement** | FR-12: The system shall provide an opt-in email and/or phone number notification system. UC-16: The system shall validate notification preferences before saving them. |
+| **Requirement** | The system shall provide an opt-in email and/or phone number notification system. UC-16: The system shall validate notification preferences before saving them. |
 | **Preconditions** | The test student is signed in and is on *Account → Notifications*. Notifications are on with Email as the only source. No phone number is on file. |
 | **Test steps** | 1. Turn on the phone/SMS notification source. <br>2. Enter `12345` as the phone number. <br>3. Click **Save**. <br>4. Reload the page and check the notification settings row in Supabase. |
 | **Expected result** | The system shows an error such as "Enter a valid phone number" and does not save. After the reload, SMS is still off, no phone number is stored, and Email is still the only source. |
@@ -150,11 +150,11 @@ Every test runs against the stack in the SOW/WOW: the Next.js app on a Vercel pr
 
 | Test case | Use case | Requirement(s) | Category |
 | :--- | :--- | :--- | :--- |
-| TC-15-01 | UC-15 | FR-7, NFR-2 | Successful flow |
+| TC-15-01 | UC-15 | Students can add constraints to the schedule maker; study settings are easy to revise | Successful flow |
 | TC-15-02 | UC-15 | UC-15 conflict check | Alternative flow |
 | TC-15-03 | UC-15 | UC-15 validation | Invalid input |
-| TC-15-04 | UC-15 → UC-5 | FR-16, UC-15 | Integration |
-| TC-16-01 | UC-16 | FR-12 | Successful flow |
-| TC-16-02 | UC-16 | FR-13 | Alternative flow |
-| TC-16-03 | UC-16 | FR-12, UC-16 validation | Invalid input |
+| TC-15-04 | UC-15 → UC-5 | The AI builds daily and weekly study schedules from tasks, deadlines and availability; UC-15 | Integration |
+| TC-16-01 | UC-16 | Students can opt in to email or phone notifications | Successful flow |
+| TC-16-02 | UC-16 | Students can leave the notification system | Alternative flow |
+| TC-16-03 | UC-16 | Students can opt in to email or phone notifications; UC-16 validation | Invalid input |
 | TC-16-04 | UC-16 | UC-16 timed alerts | Integration |
