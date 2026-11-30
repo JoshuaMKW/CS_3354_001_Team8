@@ -195,6 +195,27 @@ TEST_F(AgentTest, SavesAValidGeminiSchedule) {
     EXPECT_TRUE(agentRuns.recent(alice, 5).at(0).ok);
 }
 
+TEST_F(AgentTest, GeneratedPlanAvoidsClassTimes) {
+    ASSERT_TRUE(settings.save(alice, weekdayEvenings()));
+
+    Course course{
+        "course-1", alice, "Software Engineering", "CS 3354", "Fall 2026",
+        {{{Day::Mon, hm(16), hm(17)}, MeetingKind::Lecture}},
+    };
+    taskRepo.saveCourse(course);
+
+    const auto essay = addTask(alice, "Essay", kNow + 2 * kDay, 60);
+    gemini.reply = { { "Essay", essay.id,{ Day::Mon, hm(16), hm(17) } } };
+
+    const auto plan = agent.generate(alice, std::nullopt, kNow);
+    ASSERT_TRUE(plan.ok()) << plan.error().message;
+
+    EXPECT_EQ(plan.value().engine, "local");
+    for (const auto& block : plan.value().blocks) {
+        EXPECT_FALSE(block.time.overlaps(course.meetings[0].time));
+    }
+}
+
 TEST_F(AgentTest, LabelsPlansWithTheConfiguredModel) {
     AgentController haiku{users, taskRepo, settings, schedules, agentRuns, &gemini, nullptr, "claude-haiku-5.5"};
     ASSERT_TRUE(settings.save(alice, weekdayEvenings()));
@@ -310,6 +331,27 @@ TEST_F(ScheduleTest, MoveBlockKeepsPreferencesValid) {
     ASSERT_THAT(saved, SizeIs(1));
     EXPECT_EQ(saved[0].time, (TimeRange{Day::Tue, hm(18), hm(19)}));
     EXPECT_EQ(saved[0].title, "Essay draft");
+}
+
+TEST_F(ScheduleTest, MoveBlockRejectsClassTime) {
+    ASSERT_TRUE(settings.save(alice, weekdayEvenings()));
+
+    Course course{
+        "course-1", alice, "Software Engineering", "CS 3354", "Fall 2026",
+        {{{Day::Mon, hm(18), hm(19)}, MeetingKind::Lecture}},
+    };
+    taskRepo.saveCourse(course);
+
+    const auto essay = addTask(alice, "Essay", kNow + 3 * kDay, 60);
+    schedules.replace(alice, {{"Essay", essay.id, {Day::Mon, hm(16), hm(17)}}});
+
+    const auto moved = controller.moveBlock(
+        alice,
+        { essay.id,{ Day::Mon, hm(16), hm(17) },{ Day::Mon, hm(18), hm(19) }, "" },
+        kNow);
+
+    ASSERT_FALSE(moved.ok());
+    EXPECT_THAT(moved.error().details, Contains(HasSubstr("overlaps CS 3354 lecture")));
 }
 
 // Generation plans an overdue task as due at Sun 24:00, so its blocks can sit after its

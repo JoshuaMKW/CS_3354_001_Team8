@@ -43,3 +43,6 @@ yarn-error.log*
 next-env.d.ts
 
 __pycache__/
+
+# local SQLite databases (the server creates cramberry.db where it starts)
+*.db

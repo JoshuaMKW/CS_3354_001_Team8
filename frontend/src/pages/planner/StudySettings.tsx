@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type PointerEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ApiError, getPreferences, savePreferences } from '../../api/client';
-import type { Day, PreferenceConflictBody, Preferences } from '../../api/types';
+import { ApiError, getPreferences, getSchedule, savePreferences } from '../../api/client';
+import type { ClassTime, Day, PreferenceConflictBody, Preferences } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
 import { Layout, PageHead } from '../../components/Layout';
 import { DAYS, formatDuration, formatHourLabel, formatHourShort, formatRange12, toMinutes } from '../../lib/time';
@@ -87,6 +87,7 @@ export default function StudySettings() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [baseline, setBaseline] = useState<Baseline | null>(null);
   const [plan, setPlan] = useState<Plan | null>(null);
+  const [classes, setClasses] = useState<ClassTime[]>([]);
   const [maxPerDay, setMaxPerDay] = useState(180);
   const [sessionMinutes, setSessionMinutes] = useState(60);
   const [breakText, setBreakText] = useState('15 min');
@@ -108,8 +109,12 @@ export default function StudySettings() {
   useEffect(() => {
     if (!studentId) return;
     let live = true;
-    getPreferences()
-      .then((r) => live && reset(baselineFrom(r.preferences, studentId)))
+    Promise.all([getPreferences(), getSchedule()])
+      .then(([r, schedule]) => {
+        if (!live) return;
+        reset(baselineFrom(r.preferences, studentId));
+        setClasses(schedule.classes);
+      })
       .catch((e: unknown) => live && setLoadError(e instanceof Error ? e.message : 'Could not load your settings.'));
     return () => {
       live = false;
@@ -205,7 +210,8 @@ export default function StudySettings() {
               </button>
             ))}
           </div>
-          <AvailabilityGrid plan={plan} tool={tool} onPaint={(day, hour, t) => updatePlan((p) => ({ ...p, [day]: paintHour(p[day], hour, t) }))} />
+          <p className="ss-class-legend"><i aria-hidden="true" />Hatched cells are class times. Cramberry never plans study blocks over them. Change them under Courses on Create Schedule.</p>
+          <AvailabilityGrid plan={plan} classes={classes} tool={tool} onPaint={(day, hour, t) => updatePlan((p) => ({ ...p, [day]: paintHour(p[day], hour, t) }))} />
           <p className="total">{totalText} Cramberry never schedules over personal time.</p>
           <Check
             checked={extras.googleCalendarBusy}
@@ -365,8 +371,10 @@ export default function StudySettings() {
 
 /* ---------- Availability grid ---------- */
 
-function AvailabilityGrid({ plan, tool, onPaint }: { plan: Plan; tool: Tool; onPaint: (day: Day, hour: number, tool: Tool) => void }) {
-  const { first, last } = gridHours(plan);
+function AvailabilityGrid({ plan, classes, tool, onPaint }: { plan: Plan; classes: ClassTime[]; tool: Tool; onPaint: (day: Day, hour: number, tool: Tool) => void }) {
+  const defaultRange = gridHours(plan);
+  const first = Math.max(0, Math.min(defaultRange.first, ...classes.map((c) => Math.floor(toMinutes(c.start) / 60))));
+  const last = Math.min(24, Math.max(defaultRange.last, ...classes.map((c) => Math.ceil(toMinutes(c.end) / 60))));
   const hours = Array.from({ length: last - first }, (_, i) => first + i);
   const dragging = useRef(false);
   // Last cell painted in this drag. Pointer events skip cells when the mouse moves fast,
@@ -443,6 +451,7 @@ function AvailabilityGrid({ plan, tool, onPaint }: { plan: Plan; tool: Tool; onP
           day={day}
           row={row}
           plan={plan}
+          classes={classes}
           hours={hours}
           focusCol={focus.row === row ? col : -1}
           refs={refs.current}
@@ -461,6 +470,7 @@ interface DayRowProps {
   day: Day;
   row: number;
   plan: Plan;
+  classes: ClassTime[];
   hours: number[];
   focusCol: number;
   refs: Map<string, HTMLButtonElement>;
@@ -471,23 +481,28 @@ interface DayRowProps {
   onToggle: (day: Day, hour: number, current: Tool | null) => void;
 }
 
-function DayRow({ day, row, plan, hours, focusCol, refs, onPointerDown, onPointerEnter, onKeyDown, onFocusCell, onToggle }: DayRowProps) {
+function DayRow({ day, row, plan, classes, hours, focusCol, refs, onPointerDown, onPointerEnter, onKeyDown, onFocusCell, onToggle }: DayRowProps) {
   return (
     <>
       <div className="d">{day}</div>
       {hours.map((hour, c) => {
         const k = cellKind(plan[day], hour);
-        const what = k?.kind === 'personal' ? (k.label ?? 'Personal time') : k ? 'Study hours' : 'Free';
+        const classHere = classes
+          .filter((c) => c.day === day && toMinutes(c.start) < (hour + 1) * 60 && toMinutes(c.end) > hour * 60)
+          .map((c) => c.label);
+        const what = [k?.kind === 'personal' ? (k.label ?? 'Personal time') : k ? 'Study hours' : 'Free',
+          ...(classHere.length ? [`Class time: ${classHere.join(', ')}`] : []),
+        ].join('; ');
         const short = k?.kind === 'personal' && k.label ? k.label.split(/\s+/)[0] : '';
         return (
           <button
             key={hour}
             type="button"
             ref={(el) => { if (el) refs.set(`${row}:${c}`, el); else refs.delete(`${row}:${c}`); }}
-            className={`cell${k ? ` ${k.kind}` : ''}`}
+            className={`cell${k ? ` ${k.kind}` : ''}${classHere.length ? ' class-time' : ''}`}
             tabIndex={(focusCol === -1 ? row === 0 && c === 0 : focusCol === c) ? 0 : -1}
             aria-label={`${DAY_NAMES[day]} ${formatHourLabel(hour)} to ${formatHourLabel((hour + 1) % 24)}: ${what}`}
-            title={k?.kind === 'personal' ? (k.label ?? 'Personal time') : undefined}
+            title={classHere.length ? `Class time: ${classHere.join(', ')}` : k?.kind === 'personal' ? (k.label ?? 'Personal time') : undefined}
             onPointerDown={(e) => onPointerDown(e, day, hour)}
             onPointerEnter={() => onPointerEnter(day, hour)}
             onKeyDown={(e) => onKeyDown(e, row, c)}
