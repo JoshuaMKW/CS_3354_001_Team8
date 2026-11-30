@@ -114,6 +114,10 @@ Outcome<std::vector<StudyBlock>> ScheduleController::removeBlock(const std::stri
 
 void ScheduleController::clear(const std::string& studentId) { schedules_.replace(studentId, {}); }
 
+std::vector<ClassTime> ScheduleController::classTimes(const std::string& studentId) const {
+    return cramberry::classTimes(tasks_.listCourses(studentId));
+}
+
 Outcome<std::string> ScheduleController::exportIcs(const std::string& studentId, Timestamp now) const {
     const auto weekOutcome = week(studentId, now);
     if (!weekOutcome) return weekOutcome.error();
@@ -126,6 +130,21 @@ Outcome<std::string> ScheduleController::exportIcs(const std::string& studentId,
     addLine(ics, "PRODID:-//Cramberry//Study Planner//EN");
     addLine(ics, "CALSCALE:GREGORIAN");
     addLine(ics, "X-WR-CALNAME:Cramberry study plan");
+    for (const auto& c : classTimes(studentId)) {
+        const Timestamp start = w.toUtc(c.time.day, c.time.start);
+        addLine(ics, "BEGIN:VEVENT");
+        addLine(ics, "UID:" +
+                         crypto::sha256Hex(studentId + "|class|" + c.courseId + "|" + toString(c.time) + "|" +
+                                           toString(c.kind))
+                             .substr(0, 24) +
+                         "@cramberry");
+        addLine(ics, "DTSTAMP:" + stamp);
+        addLine(ics, "DTSTART:" + icsTime(start));
+        addLine(ics, "DTEND:" + icsTime(w.toUtc(c.time.day, c.time.end)));
+        addLine(ics, "SUMMARY:" + icsText(c.label));
+        addLine(ics, std::string("CATEGORIES:") + (c.kind == MeetingKind::Lecture ? "LECTURE" : "STUDY"));
+        addLine(ics, "END:VEVENT");
+    }
     for (const auto& b : schedules_.getActiveStudyItems(studentId)) {
         const Timestamp start = w.toUtc(b.time.day, b.time.start);
         addLine(ics, "BEGIN:VEVENT");
@@ -161,6 +180,7 @@ Outcome<Dashboard> ScheduleController::dashboard(const std::string& studentId, T
     d.today = d.week.toLocal(now).value_or(std::make_pair(Day::Mon, 0)).first;
     d.hasPreferences = settings_.find(studentId).has_value();
     d.schedule = schedules_.getActiveStudyItems(studentId);
+    d.classes = classTimes(studentId);
     for (const auto& b : d.schedule) {
         if (b.time.day == d.today) d.todaysBlocks.push_back(b);
     }

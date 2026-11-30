@@ -1,5 +1,6 @@
 #include "tasks/TaskController.h"
 
+#include "tasks/ClassTimes.h"
 #include "user/Crypto.h"
 
 namespace cramberry {
@@ -56,6 +57,7 @@ std::vector<Course> TaskController::listCourses(const std::string& studentId) co
 
 Outcome<Course> TaskController::createCourse(const std::string& studentId, const CourseInput& input) {
     if (auto e = validate(input)) return invalid(*e);
+    if (auto e = classTimeClash(input.meetings, "", tasks_.listCourses(studentId))) return invalid(*e);
     Course course{crypto::newId(), studentId, input.name, input.code, input.term, input.meetings};
     tasks_.saveCourse(course);
     return course;
@@ -63,8 +65,14 @@ Outcome<Course> TaskController::createCourse(const std::string& studentId, const
 
 Outcome<Course> TaskController::updateCourse(const std::string& studentId, const std::string& id,
                                              const CourseInput& input) {
-    if (!tasks_.findCourse(studentId, id)) return notFound("Course not found");
+    const auto stored = tasks_.findCourse(studentId, id);
+    if (!stored) return notFound("Course not found");
     if (auto e = validate(input)) return invalid(*e);
+    // Only a change to the times is checked, so a course saved with overlapping times before
+    // this rule existed can still be renamed.
+    if (input.meetings != stored->meetings) {
+        if (auto e = classTimeClash(input.meetings, id, tasks_.listCourses(studentId))) return invalid(*e);
+    }
     Course course{id, studentId, input.name, input.code, input.term, input.meetings};
     tasks_.saveCourse(course);
     return course;

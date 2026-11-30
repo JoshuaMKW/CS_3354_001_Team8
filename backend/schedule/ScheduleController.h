@@ -7,6 +7,7 @@
 #include "common/Outcome.h"
 #include "schedule/Schedule.h"
 #include "settings/SettingsRepository.h"
+#include "tasks/ClassTimes.h"
 #include "tasks/Task.h"
 #include "user/User.h"
 
@@ -20,6 +21,7 @@ struct Dashboard {
     bool hasPreferences = false;
     std::vector<StudyBlock> todaysBlocks;
     std::vector<StudyBlock> schedule;
+    std::vector<ClassTime> classes;  // the whole week
     std::vector<Task> upcoming;  // unfinished, due in the next 14 days, highest priority first
     std::vector<Task> overdue;   // FR-26
     int notStarted = 0;
@@ -55,6 +57,8 @@ public:
     Outcome<std::vector<StudyBlock>> removeBlock(const std::string& studentId, const BlockRef& block);
     void clear(const std::string& studentId);
     // iCalendar (RFC 5545) with this week's study blocks and upcoming deadlines.
+    // This week's class times, for GET /api/schedule (`classes`).
+    std::vector<ClassTime> classTimes(const std::string& studentId) const;
     Outcome<std::string> exportIcs(const std::string& studentId, Timestamp now) const;
     Outcome<Dashboard> dashboard(const std::string& studentId, Timestamp now) const;
 

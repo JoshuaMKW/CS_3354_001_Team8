@@ -223,6 +223,16 @@ Permanently deletes the account and everything that belongs to it, in one transa
 
 Class times are blocked time for planning. Generation, the AI answer check and [moving a block](#patch-apischeduleblocks) treat every course's meetings as personal time, so no study block is ever placed over them. They are not copied into the saved preferences, and `GET /api/settings/preferences` doesn't include them.
 
+No two of a student's class times may overlap, whatever their kind, within one course or across courses. Back-to-back times are fine. Creating a course always checks this. Updating a course checks it only when `meetings` changes, so a course saved with overlapping times before this rule existed can still be renamed.
+
+<a id="class-time"></a>**ClassTime.** Calendars get class times already labelled, in a `classes` list on [`GET /api/schedule`](#get-apischedule), [`GET /api/dashboard`](#get-apidashboard) and [`GET /api/schedule/shared-with-me/{shareId}`](#get-apischeduleshared-with-meshareid), sorted by day and then start:
+
+```json
+{"courseId": "c1", "label": "CS 3354 lecture", "kind": "lecture", "day": "Mon", "start": "16:00", "end": "17:15"}
+```
+
+`label` is the course code (or the name when there is no code) plus `lecture` or `study time`. The planner's overlap messages use the same wording.
+
 ### `GET /api/courses`
 
 **200 OK**: an array of Course objects, sorted by code and then name.
@@ -237,7 +247,7 @@ Body: `{"name"?: string, "code"?: string, "term"?: string, "meetings"?: [ …mee
 
 **201 Created**: the Course object.
 
-**Errors:** `400`, e.g. `"Class time must end after it starts"`, `"meetings: kind must be lecture or study"` or `"meetings: day must be one of Mon, Tue, Wed, Thu, Fri, Sat, Sun"`.
+**Errors:** `400`, e.g. `"Class time must end after it starts"`, `"meetings: kind must be lecture or study"`, `"meetings: day must be one of Mon, Tue, Wed, Thu, Fri, Sat, Sun"`, `"Mon 4:00 PM-5:15 PM overlaps another class time in this course (Mon 5:00 PM-6:00 PM)"` or `"Mon 5:00 PM-6:00 PM overlaps CS 3354 lecture Mon 4:00 PM-5:15 PM"`.
 
 ### `PATCH /api/courses/{id}`
 
@@ -245,7 +255,7 @@ Body: any of `name`, `code`, `term`, `meetings`. Fields you leave out keep their
 
 **200 OK**: the updated Course object.
 
-**Errors:** `400`, `404` `"Course not found"`.
+**Errors:** `400` (as for `POST`, including overlapping class times), `404` `"Course not found"`.
 
 ### `DELETE /api/courses/{id}`
 
@@ -572,8 +582,10 @@ How the background re-plan for an `X-Replan-Ticket` turned out. It answers `done
 **200 OK**
 
 ```json
-{"weekStart": "2026-11-23T06:00:00Z", "utcOffsetMinutes": -360, "blocks": [ …Block… ]}
+{"weekStart": "2026-11-23T06:00:00Z", "utcOffsetMinutes": -360, "blocks": [ …Block… ], "classes": [ …ClassTime… ]}
 ```
+
+`classes` lists the student's [class times](#class-time).
 
 `weekStart` is the student's local Monday 00:00, expressed in UTC.
 
@@ -627,6 +639,7 @@ Clears the schedule.
 ### `GET /api/schedule/export.ics`
 
 Downloads an iCalendar (RFC 5545) file. Content type is `text/calendar; charset=utf-8`, with `Content-Disposition: attachment; filename="cramberry-schedule.ics"`. The file contains:
+- This week's class times, as events titled with their label (`CS 3354 lecture`) and a `CATEGORIES:LECTURE` or `CATEGORIES:STUDY` line.
 - This week's study blocks, as `Study: <title>` events.
 - Every unfinished task due in the future, as `Due: <title>` events.
 
@@ -669,7 +682,8 @@ List shares sent to the signed-in student.
 
 ### `GET /api/schedule/shared-with-me/{shareId}`
 
-Read the latest schedule for an active share addressed to the signed-in student.
+Read the latest schedule for an active share addressed to the signed-in student:
+the share fields, the owner's `blocks`, and the owner's `classes` ([class times](#class-time)).
 An unknown, revoked, or another student's share returns `404`.
 
 ---
@@ -689,6 +703,7 @@ Everything the home screen needs, in one call.
   "hasPreferences": true,
   "todaysBlocks": [ …Block… ],
   "schedule": [ …Block… ],
+  "classes": [ …ClassTime… ],
   "upcoming": [ …Task… ],
   "overdue": [ …Task… ],
   "counts": {"notStarted": 4, "inProgress": 1, "completedThisWeek": 2}

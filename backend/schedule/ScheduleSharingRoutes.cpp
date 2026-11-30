@@ -90,6 +90,7 @@ void registerScheduleSharingRoutes(drogon::HttpAppFramework& app,
             for (const auto& block : result.value().blocks) {
                 response["blocks"].append(json::toJson(block));
             }
+            response["classes"] = json::toJson(result.value().classes);
             return http::json(response);
         }),
         {drogon::Get});

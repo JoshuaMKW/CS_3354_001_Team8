@@ -9,6 +9,7 @@
 #include "common/Time.h"
 #include "notifications/Notification.h"
 #include "schedule/Schedule.h"
+#include "tasks/ClassTimes.h"
 #include "user/User.h"
 
 namespace cramberry {
@@ -25,6 +26,7 @@ struct ScheduleShare {
 struct SharedSchedule {
     ScheduleShare share;
     std::vector<StudyBlock> blocks;
+    std::vector<ClassTime> classes;  // the owner's, read live like the blocks
 };
 
 class IScheduleShareRepository {
@@ -45,8 +47,9 @@ public:
 class ScheduleSharingController {
 public:
     ScheduleSharingController(IScheduleShareRepository& shares, const IScheduleRepository& schedules,
-                              const IUserRepository& users, INotificationGateway& notifications)
-        : shares_(shares), schedules_(schedules), users_(users), notifications_(notifications) {}
+                              const ITaskRepository& tasks, const IUserRepository& users,
+                              INotificationGateway& notifications)
+        : shares_(shares), schedules_(schedules), tasks_(tasks), users_(users), notifications_(notifications) {}
 
     Outcome<ScheduleShare> shareWith(const std::string& ownerId, const std::string& email,
                                      Timestamp now);
@@ -59,6 +62,7 @@ public:
 private:
     IScheduleShareRepository& shares_;
     const IScheduleRepository& schedules_;
+    const ITaskRepository& tasks_;
     const IUserRepository& users_;
     INotificationGateway& notifications_;
 };

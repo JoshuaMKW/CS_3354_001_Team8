@@ -35,6 +35,7 @@ void registerScheduleRoutes(drogon::HttpAppFramework& app, ScheduleController& s
             v["weekStart"] = json::formatIsoTimestamp(week.value().startUtc);
             v["utcOffsetMinutes"] = week.value().utcOffsetMinutes;
             v["blocks"] = blocksJson(schedule.current(studentId), week.value());
+            v["classes"] = json::toJson(schedule.classTimes(studentId));
             return http::json(v);
         }),
         {drogon::Get});
@@ -122,6 +123,7 @@ void registerScheduleRoutes(drogon::HttpAppFramework& app, ScheduleController& s
                 v["hasPreferences"] = d.hasPreferences;
                 v["todaysBlocks"] = blocksJson(d.todaysBlocks, d.week);
                 v["schedule"] = blocksJson(d.schedule, d.week);
+                v["classes"] = json::toJson(d.classes);
                 v["upcoming"] = Json::arrayValue;
                 for (const auto& t : d.upcoming) v["upcoming"].append(toJson(t, now));
                 v["overdue"] = Json::arrayValue;

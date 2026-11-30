@@ -5,6 +5,7 @@
 #include <numeric>
 
 #include "common/Json.h"
+#include "tasks/ClassTimes.h"
 
 namespace cramberry {
 
@@ -40,13 +41,9 @@ std::optional<StudyPreferences> planningPreferences(const ISettingsRepository& s
     auto prefs = settings.find(studentId);
     if (!prefs) return std::nullopt;
     prefs->personalTimeNames.resize(prefs->personalTime.size());
-    for (const auto& course : tasks.listCourses(studentId)) {
-        const std::string label = course.code.empty() ? course.name : course.code;
-        for (const auto& meeting : course.meetings) {
-            prefs->personalTime.push_back(meeting.time);
-            prefs->personalTimeNames.push_back(
-                label + (meeting.kind == MeetingKind::Lecture ? " lecture" : " study time"));
-        }
+    for (const auto& c : classTimes(tasks.listCourses(studentId))) {
+        prefs->personalTime.push_back(c.time);
+        prefs->personalTimeNames.push_back(c.label);
     }
     return prefs;
 }

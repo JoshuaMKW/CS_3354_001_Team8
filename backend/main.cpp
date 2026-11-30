@@ -161,7 +161,7 @@ int main() {
         NotificationController notificationController(notificationSettings);
         ScheduleController scheduleController(schedules, settings, tasks, users);
         InboxGateway inboxGateway(inbox);
-        ScheduleSharingController scheduleSharing(scheduleShares, schedules, users, inboxGateway);
+        ScheduleSharingController scheduleSharing(scheduleShares, schedules, tasks, users, inboxGateway);
 
         // ---- routes ----
         auto& app = drogon::app();

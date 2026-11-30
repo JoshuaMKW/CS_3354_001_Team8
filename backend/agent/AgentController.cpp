@@ -7,6 +7,7 @@
 
 #include "agent/NKStudyScheduleService.h"
 #include "agent/Planning.h"
+#include "tasks/ClassTimes.h"
 #include "common/Json.h"
 #include "user/Crypto.h"
 
@@ -159,15 +160,12 @@ std::vector<GenerationRun> AgentController::history(const std::string& studentId
 }
 
 std::size_t AgentController::removeBlocksOnClassTime(const std::string& studentId) {
-    std::vector<TimeRange> classTimes;
-    for (const auto& course : tasks_.listCourses(studentId)) {
-        for (const auto& meeting : course.meetings) classTimes.push_back(meeting.time);
-    }
-    if (classTimes.empty()) return 0;
+    const auto classes = classTimes(tasks_.listCourses(studentId));
+    if (classes.empty()) return 0;
     auto blocks = schedules_.getActiveStudyItems(studentId);
     const auto removed = std::erase_if(blocks, [&](const StudyBlock& b) {
-        return std::any_of(classTimes.begin(), classTimes.end(),
-                           [&](const TimeRange& t) { return t.overlaps(b.time); });
+        return std::any_of(classes.begin(), classes.end(),
+                           [&](const ClassTime& c) { return c.time.overlaps(b.time); });
     });
     if (removed > 0) schedules_.replace(studentId, std::move(blocks));
     return removed;

@@ -213,6 +213,18 @@ std::optional<StudyBlock> studyBlockFromJson(const Json::Value& value, std::stri
     return block;
 }
 
+Json::Value toJson(const std::vector<ClassTime>& classes) {
+    Json::Value list(Json::arrayValue);
+    for (const auto& c : classes) {
+        Json::Value v = toJson(c.time);
+        v["courseId"] = c.courseId;
+        v["label"] = c.label;
+        v["kind"] = toString(c.kind);
+        list.append(v);
+    }
+    return list;
+}
+
 Json::Value toJson(const std::vector<CourseMeeting>& meetings) {
     Json::Value list(Json::arrayValue);
     for (const auto& m : meetings) {

@@ -10,7 +10,11 @@
 #include "agent/AgentController.h"
 #include "common/Json.h"
 #include "schedule/ScheduleController.h"
+#include "schedule/ScheduleShareRepository.h"
+#include "schedule/ScheduleSharing.h"
+#include "tasks/ClassTimes.h"
 #include "tests/ApiFixture.h"
+#include "tests/Fakes.h"
 
 namespace cramberry {
 namespace {
@@ -32,6 +36,62 @@ void expectClearOf(const std::vector<StudyBlock>& blocks, const std::vector<Cour
             EXPECT_FALSE(b.time.overlaps(m.time)) << toString(b.time) << " overlaps " << toString(m.time);
         }
     }
+}
+
+// ---------------------------------------------------------------- the one projection
+
+Course course(std::string id, std::string name, std::string code, std::vector<CourseMeeting> meetings) {
+    return {std::move(id), "s1", std::move(name), std::move(code), "", std::move(meetings)};
+}
+
+TEST(ClassTimeProjection, LabelsWithCodeOrNameAndSortsByWeek) {
+    const CourseMeeting ethicsMon{{Day::Mon, hm(9), hm(10)}, MeetingKind::Lecture};
+    const auto times = classTimes({course("c1", "Software Engineering", "CS 3354", {kWedLecture, kThuStudy, kMonLecture}),
+                                   course("c2", "Ethics", "", {ethicsMon}),
+                                   course("c3", "Empty", "X 1", {})});
+    EXPECT_THAT(times, ElementsAre(ClassTime{"c2", "Ethics lecture", MeetingKind::Lecture, ethicsMon.time},
+                                   ClassTime{"c1", "CS 3354 lecture", MeetingKind::Lecture, kMonLecture.time},
+                                   ClassTime{"c1", "CS 3354 lecture", MeetingKind::Lecture, kWedLecture.time},
+                                   ClassTime{"c1", "CS 3354 study time", MeetingKind::Study, kThuStudy.time}));
+}
+
+TEST(ClassTimeProjection, SerializesOneShapeForEveryPayload) {
+    const auto v = json::toJson(classTimes({course("c1", "Software Engineering", "CS 3354", {kMonLecture})}));
+    ASSERT_TRUE(v.isArray());
+    ASSERT_EQ(v.size(), 1u);
+    EXPECT_EQ(v[0]["courseId"].asString(), "c1");
+    EXPECT_EQ(v[0]["label"].asString(), "CS 3354 lecture");
+    EXPECT_EQ(v[0]["kind"].asString(), "lecture");
+    EXPECT_EQ(v[0]["day"].asString(), "Mon");
+    EXPECT_EQ(v[0]["start"].asString(), "16:00");
+    EXPECT_EQ(v[0]["end"].asString(), "17:15");
+    EXPECT_TRUE(json::toJson(std::vector<ClassTime>{}).isArray());
+}
+
+TEST(ClassTimeClash, MeetingsInOneCourseMayNotOverlap) {
+    const CourseMeeting overlapping{{Day::Mon, hm(17), hm(18)}, MeetingKind::Study};
+    EXPECT_EQ(classTimeClash({kMonLecture, overlapping}, "", {}),
+              "Mon 4:00 PM-5:15 PM overlaps another class time in this course (Mon 5:00 PM-6:00 PM)");
+}
+
+TEST(ClassTimeClash, EveryKindClashesWithAnotherCoursesClassTime) {
+    const auto discrete = course("c2", "Discrete Math", "CS 2305", {{{Day::Mon, hm(17), hm(18)}, MeetingKind::Study}});
+    EXPECT_EQ(classTimeClash({kMonLecture}, "", {discrete}),
+              "Mon 4:00 PM-5:15 PM overlaps CS 2305 study time Mon 5:00 PM-6:00 PM");
+    const CourseMeeting studyOnIt{{Day::Mon, hm(17, 30), hm(18)}, MeetingKind::Study};
+    EXPECT_TRUE(classTimeClash({studyOnIt}, "", {discrete}).has_value());
+}
+
+TEST(ClassTimeClash, BackToBackIsFine) {
+    const CourseMeeting next{{Day::Mon, hm(17, 15), hm(18)}, MeetingKind::Lecture};
+    EXPECT_EQ(classTimeClash({kMonLecture, next}, "", {}), std::nullopt);
+    EXPECT_EQ(classTimeClash({next}, "", {course("c1", "SE", "CS 3354", {kMonLecture})}), std::nullopt);
+}
+
+TEST(ClassTimeClash, TheEditedCourseIsNotComparedWithItsStoredSelf) {
+    const auto stored = course("c1", "SE", "CS 3354", {kMonLecture});
+    const CourseMeeting later{{Day::Mon, hm(16, 30), hm(17, 45)}, MeetingKind::Lecture};
+    EXPECT_EQ(classTimeClash({later}, "c1", {stored}), std::nullopt);
 }
 
 // ---------------------------------------------------------------- JSON and validation
@@ -96,6 +156,43 @@ TEST_F(ClassTimes, AreStoredWithTheCourse) {
 
     ASSERT_TRUE(tasks.updateCourse(alice, course.id, {course.name, course.code, course.term, {kWedLecture}}).ok());
     EXPECT_THAT(tasks.listCourses(alice).at(0).meetings, ElementsAre(kWedLecture));
+}
+
+TEST_F(ClassTimes, CreateRejectsAnOverlapAndSavesNothing) {
+    const CourseMeeting overlapping{{Day::Mon, hm(17), hm(18)}, MeetingKind::Study};
+    const auto created = tasks.createCourse(alice, {"Software Engineering", "CS 3354", "", {kMonLecture, overlapping}});
+    ASSERT_FALSE(created.ok());
+    EXPECT_EQ(created.error().code, ErrorCode::InvalidInput);
+    EXPECT_THAT(created.error().message, HasSubstr("overlaps another class time in this course"));
+    EXPECT_THAT(tasks.listCourses(alice), IsEmpty());
+}
+
+TEST_F(ClassTimes, UpdateRejectsAnOverlapWithAnotherCourseAndKeepsTheStoredTimes) {
+    addCourse(alice, {kMonLecture});
+    const auto other = tasks.createCourse(alice, {"Discrete Math", "CS 2305", "", {kWedLecture}});
+    ASSERT_TRUE(other.ok());
+    const CourseMeeting onTheLecture{{Day::Mon, hm(17), hm(18)}, MeetingKind::Lecture};
+    const auto updated = tasks.updateCourse(alice, other.value().id, {"Discrete Math", "CS 2305", "", {onTheLecture}});
+    ASSERT_FALSE(updated.ok());
+    EXPECT_EQ(updated.error().code, ErrorCode::InvalidInput);
+    EXPECT_EQ(updated.error().message, "Mon 5:00 PM-6:00 PM overlaps CS 3354 lecture Mon 4:00 PM-5:15 PM");
+    EXPECT_THAT(taskRepo.findCourse(alice, other.value().id)->meetings, ElementsAre(kWedLecture));
+}
+
+// A course saved with overlapping times before the rule existed can still be renamed, and
+// re-saving the same times works; changing its times asks the student to fix the clash.
+TEST_F(ClassTimes, StoredOverlapSurvivesARenameButNotATimeEdit) {
+    const CourseMeeting overlapping{{Day::Mon, hm(17), hm(18)}, MeetingKind::Study};
+    taskRepo.saveCourse({"c-old", alice, "Software Engineering", "CS 3354", "", {kMonLecture, overlapping}});
+    EXPECT_TRUE(tasks.updateCourse(alice, "c-old", {"Software Eng.", "CS 3354", "Fall", {kMonLecture, overlapping}}).ok());
+    EXPECT_TRUE(tasks.updateCourse(alice, "c-old", {"Software Eng.", "CS 3354", "Fall", {kMonLecture, overlapping}}).ok());
+    const auto edited = tasks.updateCourse(alice, "c-old", {"Software Eng.", "CS 3354", "Fall", {kMonLecture, overlapping, kWedLecture}});
+    EXPECT_EQ(edited.error().code, ErrorCode::InvalidInput);
+}
+
+TEST_F(ClassTimes, OtherStudentsClassTimesNeverClash) {
+    addCourse(bob, {kMonLecture});
+    EXPECT_TRUE(tasks.createCourse(alice, {"Software Engineering", "CS 3354", "", {kMonLecture}}).ok());
 }
 
 // A database made before class times existed gets the column, and opening it again is harmless.
@@ -262,6 +359,69 @@ TEST_F(ClassTimePlanning, ReplanThatCannotPlanStillClearsClassTime) {
     EXPECT_EQ(status.state, ReplanStatus::State::Skipped);
     EXPECT_THAT(status.details, Contains("Removed 1 study block that now overlaps class time."));
     EXPECT_THAT(schedules.getActiveStudyItems(alice), ElementsAre(StudyBlock{"Lab", "t2", tuesday}));
+}
+
+// ---------------------------------------------------------------- export, sharing, payloads
+
+TEST_F(ClassTimePlanning, IcsHasAnEventPerClassTimeWithItsKind) {
+    ASSERT_TRUE(settings.save(alice, weekdayEvenings()));
+    addCourse(alice, {kMonLecture, kThuStudy});
+    const auto ics = editor.exportIcs(alice, kNow);
+    ASSERT_TRUE(ics.ok());
+    const auto& text = ics.value();
+    EXPECT_THAT(text, HasSubstr("DTSTART:20261123T160000Z\r\nDTEND:20261123T171500Z\r\nSUMMARY:CS 3354 lecture\r\n"
+                                "CATEGORIES:LECTURE\r\n"));
+    EXPECT_THAT(text, HasSubstr("DTSTART:20261126T160000Z\r\nDTEND:20261126T210000Z\r\nSUMMARY:CS 3354 study time\r\n"
+                                "CATEGORIES:STUDY\r\n"));
+
+    const auto uids = [](const std::string& t) {
+        std::vector<std::string> out;
+        for (auto at = t.find("UID:"); at != std::string::npos; at = t.find("UID:", at + 1)) {
+            out.push_back(t.substr(at, t.find("\r\n", at) - at));
+        }
+        return out;
+    };
+    const auto first = uids(text);
+    ASSERT_EQ(first.size(), 2u);
+    EXPECT_NE(first[0], first[1]);
+    EXPECT_EQ(uids(editor.exportIcs(alice, kNow + 60).value()), first) << "UIDs are stable across exports";
+}
+
+TEST_F(ClassTimePlanning, CoursesWithoutClassTimesAddNoEvents) {
+    ASSERT_TRUE(settings.save(alice, weekdayEvenings()));
+    addCourse(alice, {});
+    EXPECT_THAT(editor.exportIcs(alice, kNow).value(), Not(HasSubstr("BEGIN:VEVENT")));
+}
+
+TEST_F(ClassTimePlanning, ScheduleAndDashboardCarryClassTimes) {
+    ASSERT_TRUE(settings.save(alice, weekdayEvenings()));
+    addCourse(alice, {kMonLecture, kThuStudy});
+    const auto expected = classTimes(taskRepo.listCourses(alice));
+    ASSERT_EQ(expected.size(), 2u);
+    EXPECT_EQ(editor.classTimes(alice), expected);
+    const auto dashboard = editor.dashboard(alice, kNow);
+    ASSERT_TRUE(dashboard.ok());
+    EXPECT_EQ(dashboard.value().classes, expected);
+    EXPECT_THAT(editor.classTimes(bob), IsEmpty());
+}
+
+TEST_F(ClassTimePlanning, RecipientSeesTheOwnersClassTimesLive) {
+    SqlScheduleShareRepository shareRepo{*db};
+    RecordingGateway gateway;
+    ScheduleSharingController sharing{shareRepo, schedules, taskRepo, users, gateway};
+    addCourse(bob, {kThuStudy});  // the recipient's own class times are never shown
+    const auto course = addCourse(alice, {kMonLecture});
+    const auto share = sharing.shareWith(alice, "bob@utd.edu", kNow);
+    ASSERT_TRUE(share.ok());
+
+    const auto first = sharing.viewShared(bob, share.value().id);
+    ASSERT_TRUE(first.ok());
+    EXPECT_EQ(first.value().classes, classTimes(taskRepo.listCourses(alice)));
+
+    ASSERT_TRUE(tasks.updateCourse(alice, course.id, {course.name, course.code, course.term, {kWedLecture}}).ok());
+    const auto again = sharing.viewShared(bob, share.value().id);
+    ASSERT_EQ(again.value().classes.size(), 1u);
+    EXPECT_EQ(again.value().classes[0].time, kWedLecture.time);
 }
 
 TEST_F(ClassTimePlanning, OtherStudentsClassTimesDoNotBlockYou) {

@@ -34,7 +34,7 @@ protected:
     ScheduleController scheduleController{schedules, settings, taskRepo, users};
     SqlScheduleShareRepository shareRepository{*db};
     RecordingGateway notifications;
-    ScheduleSharingController sharing{shareRepository, schedules, users, notifications};
+    ScheduleSharingController sharing{shareRepository, schedules, taskRepo, users, notifications};
 };
 
 TEST_F(ScheduleAcceptanceTest, TC_08_01_ExportsPopulatedSchedule) {

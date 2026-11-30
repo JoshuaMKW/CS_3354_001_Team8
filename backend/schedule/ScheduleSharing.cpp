@@ -42,7 +42,8 @@ Outcome<SharedSchedule> ScheduleSharingController::viewShared(const std::string&
                                                               const std::string& shareId) const {
     const auto share = shares_.findForRecipient(shareId, recipientId);
     if (!share) return notFound("Shared schedule not found");
-    return SharedSchedule{*share, schedules_.getActiveStudyItems(share->ownerId)};
+    return SharedSchedule{*share, schedules_.getActiveStudyItems(share->ownerId),
+                          classTimes(tasks_.listCourses(share->ownerId))};
 }
 
 Outcome<Done> ScheduleSharingController::revoke(const std::string& ownerId,

@@ -290,7 +290,7 @@ protected:
     ScheduleController controller{schedules, settings, taskRepo, users};
     SqlScheduleShareRepository shareRepo{*db};
     RecordingGateway notificationGateway;
-    ScheduleSharingController sharing{shareRepo, schedules, users, notificationGateway};
+    ScheduleSharingController sharing{shareRepo, schedules, taskRepo, users, notificationGateway};
 };
 
 TEST_F(ScheduleTest, MoveBlockKeepsPreferencesValid) {

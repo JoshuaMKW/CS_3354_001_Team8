@@ -84,6 +84,7 @@ if(CRAMBERRY_BUILD_SERVER AND Drogon_FOUND AND OpenSSL_FOUND)
         schedule/ScheduleSharingRoutes.cpp
         settings/SettingsRepository.cpp
         settings/SettingsRoutes.cpp
+        tasks/ClassTimes.cpp
         tasks/Task.cpp
         tasks/TaskController.cpp
         tasks/TaskRepository.cpp

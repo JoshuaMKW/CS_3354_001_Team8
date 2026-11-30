@@ -14,6 +14,7 @@
 #include "notifications/Notification.h"
 #include "schedule/Schedule.h"
 #include "settings/Settings.h"
+#include "tasks/ClassTimes.h"
 #include "tasks/Task.h"
 
 namespace cramberry::json {
@@ -43,6 +44,9 @@ std::optional<StudyBlock> studyBlockFromJson(const Json::Value& value, std::stri
 // A course's weekly meetings: [{"day":"Mon","start":"10:00","end":"11:15","kind":"lecture"}].
 // Stored in the database in this same shape.
 Json::Value toJson(const std::vector<CourseMeeting>& meetings);
+// Class times for every payload that shows them (`classes`):
+// [{"courseId","label","kind":"lecture"|"study","day","start":"HH:MM","end":"HH:MM"}].
+Json::Value toJson(const std::vector<ClassTime>& classes);
 std::optional<std::vector<CourseMeeting>> meetingsFromJson(const Json::Value& value, std::string& error);
 
 Json::Value toJson(const StudyPreferences& prefs);
