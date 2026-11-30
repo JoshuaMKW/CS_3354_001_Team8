@@ -4,8 +4,6 @@ Each script starts its own cramberry_server from backend/out/build, using backen
 (Supabase and OpenRouter), on a port of its own. Every test signs up a temporary student
 and deletes it again, so the scripts can run at the same time and leave the database with
 only the shared test account.
-
-TESTER must name the person running the tests. It is written into the results.
 """
 
 import atexit
@@ -44,13 +42,6 @@ def load_env():
 
 
 ENV = load_env()
-
-
-def tester():
-    name = os.environ.get("TESTER", "").strip()
-    if not name:
-        sys.exit('Set TESTER to the name of the person running the tests, e.g. TESTER="Joshua Alston (JA)"')
-    return name
 
 
 def start_server(port, **overrides):
@@ -134,7 +125,6 @@ def _cell(text):
 class Report:
     def __init__(self, member, author, title):
         self.member, self.author, self.title = member, author, title
-        self.tester = tester()
         self.started = dt.datetime.now().astimezone()
         self.cases = []
 
@@ -151,7 +141,6 @@ class Report:
     def environment(self, servers):
         return [
             ("Date", self.started.strftime("%a %d %b %Y, %H:%M %Z")),
-            ("Tester", self.tester),
             ("Test author", self.author),
             ("Machine", f"{platform.system()} {platform.release()} ({platform.machine()})"),
             ("Server", f"`cramberry_server` from `backend/out/build`, {servers}"),
@@ -169,10 +158,10 @@ class Report:
         lines = [f"# {self.title}", "", "| Item | Value |", "| :--- | :--- |"]
         lines += [f"| {k} | {_cell(v)} |" for k, v in env_rows]
         lines += ["", f"**{len(self.cases)} run, {passed} Pass, {len(self.cases) - passed} Fail.**", "",
-                  "| Test case ID | Requirement / use case | Test author | Tester | Inputs | Expected result | Actual result | Pass/Fail |",
-                  "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |"]
+                  "| Test case ID | Requirement / use case | Test author | Inputs | Expected result | Actual result | Pass/Fail |",
+                  "| :--- | :--- | :--- | :--- | :--- | :--- | :--- |"]
         for c in self.cases:
-            lines.append(f"| {c['id']} {_cell(c['title'])} | {_cell(c['requirement'])} | {_cell(self.author)} | {_cell(self.tester)} | "
+            lines.append(f"| {c['id']} {_cell(c['title'])} | {_cell(c['requirement'])} | {_cell(self.author)} | "
                          f"{_cell(c['inputs'])} | {_cell(c['expected'])} | {_cell(c['actual'])} | **{c['status']}** |")
         lines += ["", "## Checks", ""]
         for c in self.cases:

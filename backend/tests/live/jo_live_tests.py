@@ -18,7 +18,7 @@ Every case signs up its own temporary student (temp-jo-...@cramberry.test) and d
 
 Usage, from the repo root:
     pip install psycopg[binary] playwright==1.49.1      # Chromium build 1148
-    TESTER="Ahnaf Adib (AA)" python3 backend/tests/live/jo_live_tests.py
+    python3 backend/tests/live/jo_live_tests.py
 """
 
 import atexit

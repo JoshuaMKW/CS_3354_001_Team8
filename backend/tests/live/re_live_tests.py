@@ -8,7 +8,7 @@ accounts the case expects the server to refuse. TC-02-07 moves one session's exp
 into the past in the database instead of waiting 7 days.
 
 Usage (from the repo root, with a Python that has psycopg installed):
-    TESTER="Ahnaf Adib (AA)" python3 backend/tests/live/re_live_tests.py
+    python3 backend/tests/live/re_live_tests.py
 """
 
 import datetime as dt

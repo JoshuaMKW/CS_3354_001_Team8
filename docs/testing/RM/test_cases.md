@@ -15,7 +15,6 @@ tasks, and weekly progress reports are supported.
 
 ## Functional Test Results
 
-Tester: Risha Mothukuru
 Environment: macOS, AppleClang, CMake 4.4.3,
 Drogon 1.9.14, GoogleTest, in-memory SQLite.
 

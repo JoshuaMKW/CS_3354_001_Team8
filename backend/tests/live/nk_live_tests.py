@@ -13,7 +13,7 @@ the current week. A fixed class is entered as personal time, the app's only kind
 commitment the planner must avoid.
 
 Run from the repo root:
-    TESTER="Ahnaf Adib (AA)" <venv>/bin/python backend/tests/live/nk_live_tests.py
+    <venv>/bin/python backend/tests/live/nk_live_tests.py
 """
 
 import datetime as dt

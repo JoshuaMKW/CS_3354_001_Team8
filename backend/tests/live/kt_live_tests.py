@@ -8,7 +8,7 @@ to Supabase, and checks the rows in the database. TC-08-04 starts a second serve
 export fails for real. Every test uses temporary students (temp-kt-*) and deletes them.
 
 Run from the repository root (needs psycopg):
-    TESTER="Ahnaf Adib (AA)" python3 backend/tests/live/kt_live_tests.py
+    python3 backend/tests/live/kt_live_tests.py
 """
 
 import contextlib

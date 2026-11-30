@@ -13,7 +13,7 @@ TC-16-02 and TC-16-04 wait in real time for the once-a-minute reminder check, so
 takes about 45 minutes. The other tests run while those two wait.
 
 Usage (from the repo root; needs psycopg and playwright==1.49.1, and npm install in frontend/):
-    TESTER="Ahnaf Adib (AA)" python3 backend/tests/live/ja_live_tests.py
+    python3 backend/tests/live/ja_live_tests.py
 Set SKIP_REMINDER_WAITS=1 to leave out TC-16-02 and TC-16-04 and finish in a few minutes.
 """
 
