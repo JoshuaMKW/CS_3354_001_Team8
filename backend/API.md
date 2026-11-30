@@ -207,7 +207,16 @@ Permanently deletes the account and everything that belongs to it, in one transa
 ### Course object
 
 ```json
-{"id": "5adeab54-…", "name": "Software Engineering", "code": "CS 3354", "term": "Fall 2026"}
+{
+  "id": "5adeab54-…",
+  "name": "Software Engineering",
+  "code": "CS 3354",
+  "term": "Fall 2026",
+  "meetingTimes": [
+    { "day": "Mon", "start": "10:00", "end": "11:00" },
+    { "day": "Wed", "start": "10:00", "end": "11:00" }
+  ]
+}
 ```
 
 ### `GET /api/courses`

@@ -64,6 +64,13 @@ Outcome<GeneratedPlan> AgentController::generate(const std::string& studentId,
     if (!prefs) {
         return Error{ErrorCode::Unprocessable, "Set your study preferences before generating a schedule", {}};
     }
+    StudyPreferences effective = *prefs;
+    for (const auto& course : tasks_.listCourses(studentId)) {
+        effective.personalTime.insert(
+            effective.personalTime.end(),
+            course.meetingTimes.begin(),
+            course.meetingTimes.end());
+    }
     const auto student = users_.findById(studentId);
     if (!student) return notFound("Account not found");
 
@@ -74,7 +81,7 @@ Outcome<GeneratedPlan> AgentController::generate(const std::string& studentId,
     }
     // Only the hours still ahead this week, so neither the AI nor the local planner
     // schedules study time that has already passed.
-    const StudyPreferences remaining = remainingStudyHours(*prefs, week, now);
+    const StudyPreferences remaining = remainingStudyHours(effective, week, now);
     if (remaining.studyHours.empty()) {
         return Error{ErrorCode::Unprocessable,
                      "None of your study hours are left this week. Add more study hours or try again on Monday.",

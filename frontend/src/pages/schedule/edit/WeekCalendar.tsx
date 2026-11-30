@@ -11,7 +11,7 @@ export interface CalBlock {
   key: string;
   title: string;
   slot: Slot;
-  kind: 'study' | 'selected' | 'personal';
+  kind: 'study' | 'selected' | 'personal' | 'class';
 }
 
 type Mode = 'move' | 'top' | 'bottom';
@@ -114,7 +114,7 @@ export function WeekCalendar({ blocks, rangeStart, rangeEnd, locked, ariaLabel, 
   }
 
   function onPointerDown(e: PointerEvent<HTMLDivElement>, b: CalBlock) {
-    if (b.kind === 'personal' || e.button !== 0) return;
+    if (b.kind === 'personal' || b.kind === 'class' || e.button !== 0) return;
     // .block clips its handles (overflow: hidden, as in the wireframe), so the top/bottom edge of
     // the selected block also counts as a handle.
     let handle = (e.target as HTMLElement).dataset.handle as Mode | undefined;
@@ -197,7 +197,14 @@ export function WeekCalendar({ blocks, rangeStart, rangeEnd, locked, ariaLabel, 
       })}
       {blocks.map((b) => {
         const slot = drag && drag.key === b.key ? drag.preview : b.slot;
-        const time = `${b.slot.day} ${formatRange12(slot.start, slot.end)}`;
+          const time = `${b.slot.day} ${formatRange12(slot.start, slot.end)}`;
+        if (b.kind === 'class') {
+          return (
+            <div key= { b.key } className = "block fixed" style = { placement(slot) } title = {`${b.title}, ${time}`}>
+              { b.title }
+            </div>
+          );
+        }
         if (b.kind === 'personal') {
           return (
             <div key={b.key} className="block personal" style={placement(slot)} title={`${b.title}, ${time}`}>

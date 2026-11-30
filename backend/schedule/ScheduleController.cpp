@@ -64,6 +64,13 @@ Outcome<std::vector<StudyBlock>> ScheduleController::moveBlock(const std::string
                                                                const BlockMove& move, Timestamp now) {
     const auto prefs = settings_.find(studentId);
     if (!prefs) return Error{ErrorCode::Unprocessable, "Set your study preferences first", {}};
+    StudyPreferences effective = *prefs;
+    for (const auto& course : tasks_.listCourses(studentId)) {
+        effective.personalTime.insert(
+            effective.personalTime.end(),
+            course.meetingTimes.begin(),
+            course.meetingTimes.end());
+    }
     const auto weekOutcome = week(studentId, now);
     if (!weekOutcome) return weekOutcome.error();
 
@@ -91,7 +98,7 @@ Outcome<std::vector<StudyBlock>> ScheduleController::moveBlock(const std::string
 
     NKScheduleEditor editor(schedules_);
     const auto result = editor.moveAcceptedBlock(
-        {studentId, move.assignmentId, move.from, move.to, move.title}, *prefs, assignments);
+        {studentId, move.assignmentId, move.from, move.to, move.title}, effective, assignments);
     if (!result.ok) {
         return Error{ErrorCode::Unprocessable, "That change doesn't fit your study preferences", result.errors};
     }

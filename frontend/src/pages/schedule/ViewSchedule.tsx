@@ -128,11 +128,13 @@ export default function ViewSchedule() {
             )}
             <div className="legend">
               <span><i style={{ background: 'var(--pink)' }} />Study block</span>
-              <span><i className="swatch-personal" />Personal time</span>
+              <span><i className="swatch-personal" /> Personal time </span>
+              < span > <i style={ { background: 'var(--deep)' } } />Course meeting</span >
             </div>
           </div>
           {data ? (
-            <WeekCalendar
+    <WeekCalendar
+              courses= { data.courses }
               blocks={blocks}
               personal={data.personal}
               labels={labels}

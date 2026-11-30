@@ -704,12 +704,21 @@ export default function EditSchedule() {
   const week = weekDates(schedule.weekStart, schedule.utcOffsetMinutes);
   const shown: Slot | null = selected && draft ? draftSlot(draft) : null;
   const personal = prefs.preferences.personalTime.map((r) => ({ r, s: slotOf(r) }));
+  const courseBlocks: CalBlock[] = data.courses.flatMap((course) =>
+    course.meetingTimes.map((meeting, index) => ({
+      key: `class|${course.id}|${index}`,
+      title: course.code || course.name,
+      slot: slotOf(meeting),
+      kind: 'class',
+    })),
+  );
 
   // Default 8 am to 8 pm like the wireframe, widened to whatever the data needs.
   const spans: Slot[] = [
     ...blocks.map(slotOf),
     ...prefs.preferences.studyHours.map(slotOf),
     ...personal.map((p) => p.s),
+    ...courseBlocks.map((b) => b.slot),
     ...(shown ? [shown] : []),
   ];
   const rangeStart = Math.min(8 * 60, ...spans.map((s) => Math.floor(s.start / 60) * 60));
@@ -730,6 +739,7 @@ export default function EditSchedule() {
       slot: s,
       kind: 'personal',
     })),
+    ...courseBlocks,
   ];
 
   // Only completing a task (or undoing that) changes the plan; the panel warns before that re-plan.

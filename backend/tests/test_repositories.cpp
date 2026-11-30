@@ -28,6 +28,27 @@ TEST(Database, TranslatesPlaceholdersForSqlite) {
     EXPECT_TRUE(db->ping());
 }
 
+TEST_F(Repositories, CourseMeetingTimesRoundTrip) {
+    Course course{
+        "course-1",
+        alice,
+        "Software Engineering",
+        "CS 3354",
+        "Fall 2026",
+        { { Day::Mon, hm(10), hm(11) },{ Day::Wed, hm(10), hm(11) } },
+    };
+
+    taskRepo.saveCourse(course);
+
+    const auto loaded = taskRepo.findCourse(alice, course.id);
+    ASSERT_TRUE(loaded.has_value());
+    EXPECT_EQ(loaded->meetingTimes, course.meetingTimes);
+
+    const auto listed = taskRepo.listCourses(alice);
+    ASSERT_EQ(listed.size(), 1);
+    EXPECT_EQ(listed[0].meetingTimes, course.meetingTimes);
+}
+
 TEST_F(Repositories, StudyPreferencesRoundTrip) {
     EXPECT_FALSE(settings.find(alice));
     auto prefs = weekdayEvenings();

@@ -50,7 +50,7 @@ std::vector<Course> TaskController::listCourses(const std::string& studentId) co
 
 Outcome<Course> TaskController::createCourse(const std::string& studentId, const CourseInput& input) {
     if (auto e = validate(input)) return invalid(*e);
-    Course course{crypto::newId(), studentId, input.name, input.code, input.term};
+    Course course{ crypto::newId(), studentId, input.name, input.code, input.term, input.meetingTimes };
     tasks_.saveCourse(course);
     return course;
 }
@@ -59,7 +59,7 @@ Outcome<Course> TaskController::updateCourse(const std::string& studentId, const
                                              const CourseInput& input) {
     if (!tasks_.findCourse(studentId, id)) return notFound("Course not found");
     if (auto e = validate(input)) return invalid(*e);
-    Course course{id, studentId, input.name, input.code, input.term};
+    Course course{ id, studentId, input.name, input.code, input.term, input.meetingTimes };
     tasks_.saveCourse(course);
     return course;
 }

@@ -13,6 +13,8 @@ struct CourseInput {
     std::string name;
     std::string code;
     std::string term;
+    std::vector<TimeRange> meetingTimes;
+
 };
 
 // UC-14 View Weekly Progress Report.

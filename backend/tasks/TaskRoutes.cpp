@@ -22,6 +22,27 @@ bool readCourse(const Json::Value& body, CourseInput& input, std::string& error)
     if (body.isMember("name")) input.name = body["name"].asString();
     if (body.isMember("code")) input.code = body["code"].asString();
     if (body.isMember("term")) input.term = body["term"].asString();
+    if (body.isMember("meetingTimes")) {
+        const auto& ranges = body["meetingTimes"];
+        if (!ranges.isArray()) {
+            error = "meetingTimes must be a list";
+            return false;
+        }
+
+        input.meetingTimes.clear();
+        for (const auto& value : ranges) {
+            auto range = json::timeRangeFromJson(value, error);
+            if (!range) {
+                error = "meetingTimes: " + error;
+                return false;
+            }
+            if (range->start >= range->end) {
+                error = "meetingTimes ranges must end after they start";
+                return false;
+            }
+            input.meetingTimes.push_back(*range);
+        }
+    }
     return true;
 }
 
@@ -91,6 +112,11 @@ Json::Value toJson(const Course& course) {
     v["name"] = course.name;
     v["code"] = course.code;
     v["term"] = course.term;
+    Json::Value meetingTimes(Json::arrayValue);
+    for (const auto& range : course.meetingTimes) {
+        meetingTimes.append(json::toJson(range));
+    }
+    v["meetingTimes"] = meetingTimes;
     return v;
 }
 
@@ -138,39 +164,42 @@ void registerTaskRoutes(drogon::HttpAppFramework& app, TaskController& tasks, co
 
     app.registerHandler(
         "/api/courses",
-        guard([&tasks, courseJson](const http::HttpRequestPtr& req, const std::string& studentId) {
+        guard([&tasks, courseJson, notify](const http::HttpRequestPtr& req, const std::string& studentId) {
             const auto body = http::body(req);
             if (!body) return http::badBody();
             CourseInput input;
             std::string error;
             if (!readCourse(*body, input, error)) return http::error(drogon::k400BadRequest, error);
-            return http::respond(tasks.createCourse(studentId, input), courseJson, drogon::k201Created);
+            return notify(studentId, http::respond(
+                tasks.createCourse(studentId, input), courseJson, drogon::k201Created));
         }),
         {Post});
 
     app.registerHandler(
         "/api/courses/{id}",
-        guard.withId([&tasks, courseJson](const http::HttpRequestPtr& req, const std::string& studentId,
+        guard.withId([&tasks, courseJson, notify](const http::HttpRequestPtr& req, const std::string& studentId,
                                           const std::string& id) {
             const auto body = http::body(req);
             if (!body) return http::badBody();
             const auto all = tasks.listCourses(studentId);
             CourseInput input;
             for (const auto& c : all) {
-                if (c.id == id) input = {c.name, c.code, c.term};
+                if (c.id == id) input = {c.name, c.code, c.term, c.meetingTimes};
             }
             std::string error;
             if (!readCourse(*body, input, error)) return http::error(drogon::k400BadRequest, error);
-            return http::respond(tasks.updateCourse(studentId, id, input), courseJson);
+            return notify(studentId, http::respond(
+                tasks.updateCourse(studentId, id, input), courseJson));
         }),
         {Patch});
 
     app.registerHandler(
         "/api/courses/{id}",
-        guard.withId([&tasks](const http::HttpRequestPtr&, const std::string& studentId,
+        guard.withId([&tasks, notify](const http::HttpRequestPtr&, const std::string& studentId,
                               const std::string& id) {
             const auto outcome = tasks.deleteCourse(studentId, id);
-            return outcome ? http::noContent() : http::error(outcome.error());
+            return outcome ? notify(studentId, http::noContent())
+                : http::error(outcome.error());
         }),
         {Delete});
 

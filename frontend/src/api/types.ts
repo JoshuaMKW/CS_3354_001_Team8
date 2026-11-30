@@ -62,13 +62,15 @@ export interface Course {
   id: string;
   name: string;
   code: string;
-  term: string;
+    term: string;
+  meetingTimes: TimeRange[];
 }
 
 export interface CourseInput {
   name?: string;
   code?: string;
-  term?: string;
+    term?: string;
+  meetingTimes?: TimeRange[];
 }
 
 /* ---------- Tasks ---------- */
