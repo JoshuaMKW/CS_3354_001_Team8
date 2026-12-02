@@ -109,7 +109,7 @@ TEST_F(Repositories, GenerationRunsAreRecorded) {
     EXPECT_THAT(agentRuns.recent(bob, 10), SizeIs(0));
 }
 
-// UC-16 end to end: a task due tomorrow -> one reminder per channel, sent once.
+// UC-16 end to end: a task due tomorrow -> one inbox reminder, sent once.
 TEST_F(Repositories, ReminderSchedulerDeliversDueTasksToTheInbox) {
     const auto essay = addTask(alice, "Essay", kNow + kDay);
     addTask(bob, "Bob's essay", kNow + kDay);  // Bob has notifications off
@@ -128,7 +128,7 @@ TEST_F(Repositories, ReminderSchedulerDeliversDueTasksToTheInbox) {
     scheduler.tick(kNow + 1);
 
     const auto items = inbox.list(alice, false, 10);
-    ASSERT_THAT(items, SizeIs(2));
+    ASSERT_THAT(items, SizeIs(1));
     EXPECT_EQ(items[0].subject, "Reminder: Essay is due soon");
     EXPECT_THAT(inbox.list(bob, false, 10), SizeIs(0));
 

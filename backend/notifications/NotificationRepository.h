@@ -1,6 +1,5 @@
 #pragma once
 
-#include <functional>
 #include <string>
 #include <vector>
 
@@ -44,22 +43,16 @@ private:
     const data::Database& db_;
 };
 
-// The Notification Service gateway used by ReminderScheduler. Every reminder is kept
-// in the student's inbox so the app can show it; email and SMS are also handed to
-// `deliver`, which is where a provider such as SendGrid or Twilio plugs in. Without
-// one they are only logged.
+// The Notification Service gateway used by ReminderScheduler: stores each reminder in
+// the student's in-app inbox.
 class InboxGateway : public INotificationGateway {
 public:
-    using Deliver = std::function<void(const OutgoingMessage&)>;
-
-    InboxGateway(SqlInbox& inbox, Deliver deliver = {})
-        : inbox_(inbox), deliver_(std::move(deliver)) {}
+    explicit InboxGateway(SqlInbox& inbox) : inbox_(inbox) {}
 
     void send(const OutgoingMessage& message) override;
 
 private:
     SqlInbox& inbox_;
-    Deliver deliver_;
 };
 
 }  // namespace cramberry

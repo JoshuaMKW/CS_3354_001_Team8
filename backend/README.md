@@ -119,7 +119,7 @@ The original API tests remain in the separate `cramberry_api_tests` executable.
 
 ## Known limits
 
-- Email and SMS reminders are stored in the in-app inbox and logged. Delivering them needs a provider plugged into `InboxGateway`.
+- Reminders go only to the in-app inbox. There is no email, SMS or browser-notification delivery.
 - Reminder de-duplication is held in memory, so restarting the server can resend a reminder that is still inside its window.
 - Time zones are fixed UTC offsets, with no daylight-saving rules.
 - Shared schedule views fetch the owner's latest schedule on each API request. Push-based live refresh in a frontend client is not implemented.

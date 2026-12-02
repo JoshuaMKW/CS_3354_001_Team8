@@ -787,7 +787,7 @@ Everything the home screen needs, in one call.
 | Field | Meaning |
 | :--- | :--- |
 | `enabled` | Master switch |
-| `email`, `desktop`, `sms` | Which channels to use |
+| `email`, `desktop`, `sms`, `phoneNumber` | Legacy channel fields. Still stored and validated, but reminders always go to the in-app inbox whatever they say. The web app sends `desktop: true`, `email: false`, `sms: false` and an empty `phoneNumber` |
 | `deadlineLeadMinutes` | How long before a deadline to remind |
 
 ### `GET /api/settings/notifications`
@@ -812,11 +812,9 @@ Body: a settings object. Missing fields take the defaults.
 ### How reminders are sent
 
 Once a minute, the server checks every unfinished task due in the next 14 days. A reminder goes out when the student has `enabled` and `deadlineReminders` on, and the current time is between `dueAt − deadlineLeadMinutes` and `dueAt`:
-- One reminder per channel that's turned on.
+- One reminder per task, stored in the in-app inbox below. Nothing is sent by email, SMS or browser notification.
 - Subject: `Reminder: <title> is due soon`.
-- Each task gets at most one reminder per channel while the server is running.
-
-All reminders are stored in the in-app inbox below. Email and SMS delivery needs a provider to be connected; until then those reminders are logged by the server and kept in the inbox.
+- Each task gets at most one reminder while the server is running.
 
 ### `GET /api/notifications?unread=true`
 

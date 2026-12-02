@@ -14,16 +14,9 @@ void ReminderScheduler::tick(Timestamp now) {
         const Timestamp sendAt = item.due - settings->deadlineLeadMinutes;
         if (now < sendAt || now >= item.due) continue;
 
-        std::vector<Channel> channels;
-        if (settings->email) channels.push_back(Channel::Email);
-        if (settings->desktop) channels.push_back(Channel::Desktop);
-        if (settings->sms) channels.push_back(Channel::Sms);
-
-        for (const Channel channel : channels) {
-            if (!sent_.emplace(item.studentId, item.assignmentId, channel).second) continue;
-            gateway_.send({item.studentId, channel, "Reminder: " + item.title + " is due soon",
-                           item.title + " is due " + formatTimestamp(item.due) + ".", now});
-        }
+        if (!sent_.emplace(item.studentId, item.assignmentId).second) continue;
+        gateway_.send({item.studentId, Channel::Desktop, "Reminder: " + item.title + " is due soon",
+                       item.title + " is due " + formatTimestamp(item.due) + ".", now});
     }
 }
 

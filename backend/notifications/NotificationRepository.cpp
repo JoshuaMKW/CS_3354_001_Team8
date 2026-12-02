@@ -89,13 +89,6 @@ void SqlInbox::markAllRead(const std::string& studentId) {
 
 void InboxGateway::send(const OutgoingMessage& message) {
     inbox_.add(message);
-    if (message.channel == Channel::Desktop) return;
-    if (deliver_) {
-        deliver_(message);
-    } else {
-        LOG_INFO << "No " << json::channelName(message.channel)
-                 << " provider configured; reminder kept in the in-app inbox only";
-    }
 }
 
 }  // namespace cramberry

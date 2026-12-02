@@ -2,7 +2,7 @@
 
 #include <set>
 #include <string>
-#include <tuple>
+#include <utility>
 #include <vector>
 
 #include "notifications/Notification.h"
@@ -24,7 +24,8 @@ public:
 };
 
 // Trigger Notification Reminders: run tick() once a minute (e.g. from a cron job).
-// Sends each deadline reminder once, on every channel the student turned on.
+// Sends each deadline reminder once, to the student's in-app inbox. The email, desktop and
+// sms settings are kept for older clients but no longer change where reminders go.
 class ReminderScheduler {
 public:
     ReminderScheduler(const INotificationRepository& settings, const ITaskSource& tasks,
@@ -36,7 +37,7 @@ private:
     const INotificationRepository& settings_;
     const ITaskSource& tasks_;
     INotificationGateway& gateway_;
-    std::set<std::tuple<std::string, std::string, Channel>> sent_;
+    std::set<std::pair<std::string, std::string>> sent_;
 };
 
 }  // namespace cramberry

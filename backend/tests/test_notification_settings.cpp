@@ -118,15 +118,56 @@ TEST_F(NotificationSettingsTest, TC_16_04_DeadlineReminderIsSentOnceOnTime) {
 
     runScheduler(kT0, kT0 + 15);  // wait 15 min, check inbox
     ASSERT_EQ(inbox.sent.size(), 1u);
-    const OutgoingMessage& email = inbox.sent[0];
-    EXPECT_EQ(email.studentId, kStudent);
-    EXPECT_EQ(email.channel, Channel::Email);
-    EXPECT_NEAR(email.sentAt, due - kOneDay, 5);  // about 24 h before due (+/- 5 min)
-    EXPECT_THAT(email.subject, HasSubstr("Test HW 1"));
-    EXPECT_THAT(email.body, HasSubstr("2026-11-21 12:10"));  // due date and time
+    const OutgoingMessage& reminder = inbox.sent[0];
+    EXPECT_EQ(reminder.studentId, kStudent);
+    EXPECT_EQ(reminder.channel, Channel::Desktop) << "reminders go to the in-app inbox";
+    EXPECT_NEAR(reminder.sentAt, due - kOneDay, 5);  // about 24 h before due (+/- 5 min)
+    EXPECT_THAT(reminder.subject, HasSubstr("Test HW 1"));
+    EXPECT_THAT(reminder.body, HasSubstr("2026-11-21 12:10"));  // due date and time
 
     runScheduler(kT0 + 16, kT0 + 30);  // wait 15 more min, check again
     EXPECT_EQ(inbox.sent.size(), 1u) << "duplicate reminder sent";
+}
+
+// Reminders go to the inbox only, once per deadline, whatever the channel flags say.
+TEST_F(NotificationSettingsTest, OneInboxReminderPerDeadlineWhateverTheChannels) {
+    NotificationSettings s = emailDeadlineReminders();
+    s.email = true;
+    s.desktop = true;
+    s.sms = true;
+    repository.rows[kStudent] = s;
+    repository.rows["student-b"] = NotificationSettings{true, false, false, false, "", true, kOneDay};
+    const Timestamp due = kT0 + kOneDay + 10;
+    tasks.items = {{kStudent, "hw1", "Test HW 1", due}, {"student-b", "hw1", "Test HW 1", due}};
+
+    runScheduler(kT0, kT0 + 60);
+
+    ASSERT_EQ(inbox.sent.size(), 2u);
+    EXPECT_EQ(inbox.sent[0].channel, Channel::Desktop);
+    EXPECT_EQ(inbox.sent[1].channel, Channel::Desktop);
+    EXPECT_NE(inbox.sent[0].studentId, inbox.sent[1].studentId);
+}
+
+TEST_F(NotificationSettingsTest, NoReminderWhenDeadlineRemindersAreOff) {
+    NotificationSettings s = emailDeadlineReminders();
+    s.deadlineReminders = false;
+    repository.rows[kStudent] = s;
+    tasks.items = {{kStudent, "hw1", "Test HW 1", kT0 + kOneDay + 10}};
+
+    runScheduler(kT0, kT0 + 60);
+    EXPECT_THAT(inbox.sent, IsEmpty());
+}
+
+TEST_F(NotificationSettingsTest, NoReminderOutsideTheLeadWindow) {
+    repository.rows[kStudent] = emailDeadlineReminders();
+    tasks.items = {{kStudent, "hw1", "Test HW 1", kT0 + kOneDay + 120}};  // window opens at kT0 + 120
+
+    runScheduler(kT0, kT0 + 119);
+    EXPECT_THAT(inbox.sent, IsEmpty()) << "too early";
+
+    tasks.items = {{kStudent, "hw2", "Test HW 2", kT0 - 1}};  // already past due
+    runScheduler(kT0, kT0 + 5);
+    EXPECT_THAT(inbox.sent, IsEmpty()) << "past due";
 }
 
 }  // namespace
