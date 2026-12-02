@@ -183,7 +183,7 @@ export default function ViewSchedule() {
                       )}
                     </span>
                     <span className="vs-task-time">
-                      {formatDuration(r.minutes)} of study in {r.blocks} {r.blocks === 1 ? 'task' : 'tasks'}
+                      {formatDuration(r.minutes)} in {r.blocks} study {r.blocks === 1 ? 'task' : 'tasks'}
                     </span>
                     <span className="vs-task-status">
                       {t ? STATUS_OPTIONS.find((o) => o.value === t.status)?.label : ''}
