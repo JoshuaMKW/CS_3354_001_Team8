@@ -24,9 +24,7 @@ const LEAD_OPTIONS: Array<{ minutes: number; label: string }> = [
   { minutes: 10080, label: '1 week before' },
 ];
 
-const MSG_PHONE = 'Enter a valid phone number';
 const MSG_LEAD = 'Choose when to be reminded before a deadline';
-const MSG_SOURCE = 'Turn on at least one notification source';
 
 function leadLabel(m: number): string {
   const known = LEAD_OPTIONS.find((o) => o.minutes === m);
@@ -86,7 +84,8 @@ export default function Notifications() {
     setSaveError(null);
     setSaved(null);
     try {
-      const r = await saveNotificationSettings(settings);
+      // Reminders only ever go to the inbox; send fixed channel values so older backends still accept the save.
+      const r = await saveNotificationSettings({ ...settings, desktop: true, email: false, sms: false, phoneNumber: '' });
       setSettings(r.settings);
       setSaved(r.message);
     } catch (err) {
@@ -114,10 +113,8 @@ export default function Notifications() {
     }
   }
 
-  const phoneError = saveError === MSG_PHONE ? saveError : null;
   const leadError = saveError === MSG_LEAD ? saveError : null;
-  const sourceError = saveError === MSG_SOURCE ? saveError : null;
-  const otherError = saveError && !phoneError && !leadError && !sourceError ? saveError : null;
+  const otherError = saveError && !leadError ? saveError : null;
   const unread = inbox?.filter((n) => !n.read).length ?? 0;
   const leadOptions =
     settings && !LEAD_OPTIONS.some((o) => o.minutes === settings.deadlineLeadMinutes) && settings.deadlineLeadMinutes > 0
@@ -172,32 +169,7 @@ export default function Notifications() {
               </select>
               {leadError && <p className="errtext">{leadError}</p>}
             </div>
-          </section>
-
-          <section className={`panel${settings.enabled ? '' : ' ac-off'}`} aria-label="Notification sources">
-            <div className="rowhead">
-              <h2>Notification Sources</h2>
-            </div>
-            <Toggle on={settings.email} onChange={(v) => patch({ email: v })}>Email</Toggle>
-            <Toggle on={settings.desktop} onChange={(v) => patch({ desktop: v })} hint="Shows in your Cramberry inbox.">
-              Desktop Notification
-            </Toggle>
-            <Toggle on={settings.sms} onChange={(v) => patch({ sms: v })}>SMS</Toggle>
-            <div className="field ac-indent ac-narrow">
-              <label htmlFor="ac-phone">Phone number</label>
-              <input
-                id="ac-phone"
-                className={`input${phoneError ? ' bad' : ''}`}
-                type="tel"
-                autoComplete="tel"
-                placeholder="+1 214 555 0123"
-                value={settings.phoneNumber}
-                disabled={!settings.sms}
-                onChange={(e) => patch({ phoneNumber: e.target.value })}
-              />
-              {phoneError && <p className="errtext">{phoneError}</p>}
-            </div>
-            {sourceError && <p className="errtext">{sourceError}</p>}
+            <p className="hint">Reminders appear here in your inbox.</p>
           </section>
 
           <div className="summary">
@@ -229,7 +201,7 @@ export default function Notifications() {
               <li key={n.id} className={n.read ? '' : 'ac-unread'}>
                 <div>
                   <strong>{n.subject}</strong>
-                  <span className="req"> · {n.channel} · {formatSent(n.sentAt, offset)}</span>
+                  <span className="req"> · {formatSent(n.sentAt, offset)}</span>
                   <p>{n.body}</p>
                 </div>
                 {n.read ? (
