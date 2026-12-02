@@ -494,22 +494,25 @@ function DayRow({ day, row, plan, classes, hours, focusCol, refs, onPointerDown,
           ...(classHere.length ? [`Class time: ${classHere.join(', ')}`] : []),
         ].join('; ');
         const short = k?.kind === 'personal' && k.label ? k.label.split(/\s+/)[0] : '';
+        // Class times come from the student's courses, so their hours can't be painted here.
+        const locked = classHere.length > 0;
         return (
           <button
             key={hour}
             type="button"
             ref={(el) => { if (el) refs.set(`${row}:${c}`, el); else refs.delete(`${row}:${c}`); }}
-            className={`cell${k ? ` ${k.kind}` : ''}${classHere.length ? ' class-time' : ''}`}
+            className={`cell${k ? ` ${k.kind}` : ''}${locked ? ' class-time' : ''}`}
             tabIndex={(focusCol === -1 ? row === 0 && c === 0 : focusCol === c) ? 0 : -1}
             aria-label={`${DAY_NAMES[day]} ${formatHourLabel(hour)} to ${formatHourLabel((hour + 1) % 24)}: ${what}`}
-            title={classHere.length ? `Class time: ${classHere.join(', ')}` : k?.kind === 'personal' ? (k.label ?? 'Personal time') : undefined}
-            onPointerDown={(e) => onPointerDown(e, day, hour)}
-            onPointerEnter={() => onPointerEnter(day, hour)}
+            aria-disabled={locked || undefined}
+            title={locked ? `Class time: ${classHere.join(', ')}. Change it on Create Schedule.` : k?.kind === 'personal' ? (k.label ?? 'Personal time') : undefined}
+            onPointerDown={(e) => { if (!locked) onPointerDown(e, day, hour); }}
+            onPointerEnter={() => { if (!locked) onPointerEnter(day, hour); }}
             onKeyDown={(e) => onKeyDown(e, row, c)}
             onFocus={() => onFocusCell(c)}
             onClick={(e) => {
               // Mouse and touch paint on pointerdown; a click with detail 0 comes from Enter/Space.
-              if (e.detail === 0) onToggle(day, hour, k?.kind ?? null);
+              if (e.detail === 0 && !locked) onToggle(day, hour, k?.kind ?? null);
             }}
           >
             {short}
