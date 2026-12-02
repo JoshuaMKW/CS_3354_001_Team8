@@ -568,7 +568,7 @@ def start_16_04(browser):
     page.fill("#cs-t-title", "Test HW 1")
     page.fill("#cs-t-date", f"{local_due:%Y-%m-%d}")
     page.fill("#cs-t-time", f"{local_due:%H:%M}")
-    page.click('button:has-text("Add task")')
+    page.click('button:has-text("Add deadline")')
     page.wait_for_selector("text=Test HW 1")
     created = time.time()
     tasks = call(API, "GET", "/api/tasks", None, tok)[1]

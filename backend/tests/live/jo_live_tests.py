@@ -229,7 +229,7 @@ def tc_03_01(browser):
         open_upload(page)
         choose_file(page, SYLLABUS, text.encode())
         find_deadlines(page)
-        page.click("button:has-text('Add 1 task')")
+        page.click("button:has-text('Add 1 deadline')")
         page.wait_for_selector(".us-done, [role=alert]", timeout=15_000)
         done = page.locator(".us-done").inner_text().split("\n")[0].strip() if page.locator(".us-done").count() else ""
         errors = alerts(page)
@@ -237,7 +237,7 @@ def tc_03_01(browser):
         rows = task_rows(s["id"])
         row = rows[0] if len(rows) == 1 else None
         inputs = (f"Upload Syllabus page, no course. File {SYLLABUS} with the line \"Project 3 due {due:%b} {due.day} by 11:59 pm\", "
-                  f"that is {shown(due)}. Clicked Find deadlines, then Add 1 task.")
+                  f"that is {shown(due)}. Clicked Find deadlines, then Add 1 deadline.")
         checks = [
             ("page reports the upload succeeded with no error", done.startswith("Added 1 task") and not errors),
             ("exactly one task is saved for the student", len(rows) == 1),
@@ -344,7 +344,7 @@ def tc_03_04(browser):
         open_upload(page)
         choose_file(page, SYLLABUS, syllabus_text(due).encode())
         find_deadlines(page)
-        page.click("button:has-text('Add 1 task')")
+        page.click("button:has-text('Add 1 deadline')")
         page.wait_for_selector(".us-done, [role=alert]", timeout=15_000)
         errors = alerts(page)
         done = page.locator(".us-done").count() > 0
@@ -353,7 +353,7 @@ def tc_03_04(browser):
         inputs = (f"Student already has one task \"Existing\" due {shown(existing_due)}. Upload Syllabus page, "
                   f"file {SYLLABUS} with \"Project 3 due {due:%b} {due.day} by 11:59 pm\". The upload has no AI "
                   f"step, so the save request it sends (POST /api/tasks) was made to time out in the browser. "
-                  f"Clicked Find deadlines, then Add 1 task.")
+                  f"Clicked Find deadlines, then Add 1 deadline.")
         checks = [
             ("the save request was sent and timed out", len(timed_out) == 1),
             ("page reports the upload failed", bool(errors) and not done),

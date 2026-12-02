@@ -51,7 +51,7 @@ Every error has the same shape. `details` only appears when there is a list of s
 
 ```json
 {
-  "error": "Couldn't fit your tasks into your study hours. ...",
+  "error": "Couldn't fit the study time your deadlines need into your study hours. ...",
   "details": ["\"Essay\" is not scheduled", "local: ..."]
 }
 ```
@@ -336,7 +336,7 @@ Lists the student's tasks, earliest due first. All query parameters are optional
 
 **200 OK**: the Task object.
 
-**Errors:** `404` `"Task not found"`.
+**Errors:** `404` `"Deadline not found"`.
 
 ### `PATCH /api/tasks/{id}`
 
@@ -493,9 +493,9 @@ Body (optional): `{"day": "Wed"}`. When `day` is given, only that day's study ho
 
 **422 Unprocessable Entity**: the saved schedule is left unchanged. Possible messages:
 - `"Set your study preferences before generating a schedule"`
-- `"You have no unfinished tasks due in the next 7 days"`
+- `"You have no unfinished deadlines in the next 7 days"`
 - `"None of your study hours are left this week. Add more study hours or try again on Monday."`
-- `"Couldn't fit your tasks into your study hours. …"`, with `details` listing each problem
+- `"Couldn't fit the study time your deadlines need into your study hours. …"`, with `details` listing each problem
 
 **Errors:** `400` for an invalid `day`.
 
@@ -596,7 +596,7 @@ How the background re-plan for an `X-Replan-Ticket` turned out. It answers `done
 | :--- | :--- |
 | `pending` | The re-plan hasn't finished yet. |
 | `done` | The schedule was rebuilt. `engine` names the planner; `details` lists warnings, such as why the AI's plan was replaced by the built-in planner. |
-| `skipped` | Nothing was re-planned; `message` says why (no preferences, no unfinished tasks due in the next 7 days, or no study hours left this week). |
+| `skipped` | Nothing was re-planned; `message` says why (no preferences, no unfinished deadlines in the next 7 days, or no study hours left this week). |
 | `failed` | The planner couldn't rebuild the week; the saved schedule is unchanged. `message` and `details` say why. |
 | `unknown` | The server doesn't know this ticket, for example because it restarted. |
 
@@ -677,7 +677,7 @@ Removes one block.
 
 **Errors:**
 - `400` for a missing `assignmentId` or a malformed `day`, `start` or `end`
-- `404` `"That block isn't on your schedule"`
+- `404` `"That study task isn't on your schedule"`
 
 ### `DELETE /api/schedule`
 
