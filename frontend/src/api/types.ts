@@ -123,6 +123,24 @@ export interface CreateTaskRequest {
   notes?: string;
 }
 
+/** A deadline found in a Canvas calendar feed (POST /api/import/canvas/preview). Nothing is saved yet. */
+export interface CanvasDeadlineDraft {
+  uid: string;
+  title: string;
+  /** "CS-3354-001" from "Homework 5 [CS-3354-001]"; may be "". */
+  courseLabel: string;
+  dueAt: IsoUtc;
+  kind: 'assignment' | 'exam';
+  /** The item's page in Canvas; may be "". */
+  url: string;
+}
+
+export interface CanvasPreview {
+  deadlines: CanvasDeadlineDraft[];
+  /** Left out because the student already has a deadline with that title and due time. */
+  alreadyAdded: number;
+}
+
 /** Any POST field; send courseId: null to unlink. */
 export type UpdateTaskRequest = Partial<CreateTaskRequest>;
 

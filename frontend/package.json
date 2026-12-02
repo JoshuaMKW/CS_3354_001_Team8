@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "smoke": "node e2e/smoke.mjs",
     "responsive": "node e2e/responsive.mjs",
-    "test": "node --test src/lib/*.test.mjs && node src/pages/schedule/create/syllabus.check.mjs"
+    "test": "node --test src/lib/*.test.mjs && node src/pages/schedule/create/syllabus.check.mjs && node src/pages/schedule/create/canvas.check.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",

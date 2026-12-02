@@ -9,6 +9,7 @@ The Cramberry backend (`cramberry_server`) serves a JSON REST API. By default it
 - [Courses](#courses)
 - [Tasks](#tasks)
 - [Weekly report](#weekly-report)
+- [Canvas import](#canvas-import)
 - [Study preferences](#study-preferences)
 - [AI planning and chat](#ai-planning-and-chat)
 - [Schedule](#schedule)
@@ -391,6 +392,71 @@ Progress for the 7 days starting at 00:00 UTC on `start`. Without `start`, the r
 | `averageCompletionMinutes` | Average time from creating a task to completing it, for tasks completed this week. `null` if none were |
 
 **Errors:** `400` for a malformed `start`.
+
+---
+
+## Canvas import
+
+A student can bring their assignment and exam deadlines in from Canvas with the private link Canvas gives under **Calendar > Calendar Feed** (`https://<school>.instructure.com/feeds/calendars/user_<token>.ics`). No school approval or Canvas sign-in is needed. The server only reads the feed and returns drafts. The student picks the ones to keep, and the client adds each with [`POST /api/tasks`](#post-apitasks), which re-plans the week as usual.
+
+The feed link works like a password for the student's calendar, so the server never stores it and never writes it to its logs.
+
+### `POST /api/import/canvas/preview`
+
+Body: `{"feedUrl": "https://utdallas.instructure.com/feeds/calendars/user_8aGx2kQ9zT3fLm.ics"}`
+
+**200 OK**:
+
+```json
+{
+  "deadlines": [
+    {
+      "uid": "event-assignment-1001",
+      "title": "Homework 5",
+      "courseLabel": "CS-3354-001",
+      "dueAt": "2026-12-05T05:59:00Z",
+      "kind": "assignment",
+      "url": "https://utdallas.instructure.com/courses/77/assignments/1001"
+    }
+  ],
+  "alreadyAdded": 1
+}
+```
+
+| Field | Meaning |
+| :--- | :--- |
+| `uid` | The Canvas event ID |
+| `title` | The Canvas title with the course label taken off |
+| `courseLabel` | The bracketed course at the end of the Canvas title (`Homework 5 [CS-3354-001]`), or `""` |
+| `dueAt` | UTC. A date with no time (an all-day event) is due at 11:59 PM that day in the student's time zone (`utcOffsetMinutes`). A time with `TZID` is converted with the feed's own time zone definition, or the student's offset when the feed has none. |
+| `kind` | `assignment` or `exam` (quizzes and tests count as exams) |
+| `url` | The item's page in Canvas (`https` only), or `""` |
+| `alreadyAdded` | How many feed deadlines were left out because the student already has a deadline with the same title (ignoring case) and due time, so importing twice doesn't duplicate anything |
+
+Which events come back: every Canvas assignment (`uid` starting `event-assignment-`), plus calendar events whose title reads like an exam, quiz or other deadline. Events already past are left out. Office hours and class meetings aren't deadlines and are left out. The list is in due order.
+
+**Refusals.** The server fetches the link itself, so it checks it first. Each refusal comes back as `{"error": "..."}`:
+
+| Status | When | Message |
+| :--- | :--- | :--- |
+| `400` | `feedUrl` missing or not text | `"feedUrl must be text"` |
+| `400` | Empty | `"Paste your Canvas calendar feed link."` |
+| `400` | `http://` | `"The feed link must start with https://. Copy it again from Canvas."` |
+| `400` | Host isn't `*.instructure.com` or a host in `CRAMBERRY_CANVAS_HOSTS` (this includes IP addresses and `localhost`) | `"Cramberry only imports from Canvas. The link must be on an instructure.com address or your school's Canvas site."` |
+| `400` | User name or password in the link | `"Feed links can't contain a user name or password."` |
+| `400` | A port other than 443 | `"Feed links must use the standard https port."` |
+| `400` | Path isn't `/feeds/calendars/<name>` (or has a query, `..`, or anything else) | `"That isn't a Canvas calendar feed link. In Canvas, open Calendar, choose Calendar Feed and copy the link it shows."` |
+| `400` | The host resolves to a loopback, private, link-local, carrier-grade NAT, multicast or other non-internet address (IPv4 or IPv6) | `"That address points to a private network, so Cramberry won't fetch it."` |
+| `422` | The host doesn't resolve | `"Couldn't find that Canvas site. Check the link and try again."` |
+| `422` | Canvas redirects to another host, to `http`, or to a path that isn't a feed (redirects on the same host to another feed path are followed, up to 3) | `"Canvas sent the feed to a different address, so Cramberry stopped. Copy the link again from Calendar Feed in Canvas."` |
+| `422` | Canvas answers `400`, `401`, `403`, `404` or `410` | `"Canvas didn't recognize that feed link. Copy it again from Calendar Feed in Canvas."` |
+| `422` | The body is over 2 MB | `"That calendar feed is over 2 MB, which is too big to import."` |
+| `422` | The body isn't an iCalendar file | `"That link didn't return a calendar. Copy it again from Calendar Feed in Canvas."` |
+| `503` | No answer within 10 seconds | `"Canvas took too long to answer. Try again in a minute."` |
+| `503` | Connection or TLS failure | `"Couldn't reach Canvas. Check the link and try again."` |
+| `503` | Any other Canvas error status | `"Canvas answered with an error (HTTP 500). Try again in a minute."` |
+
+Schools that run Canvas on their own domain (for example `elearning.utdallas.edu`) are allowed by starting the server with `CRAMBERRY_CANVAS_HOSTS=elearning.utdallas.edu` (comma separated for several).
 
 ---
 

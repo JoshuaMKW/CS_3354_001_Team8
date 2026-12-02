@@ -11,6 +11,7 @@ add_library(cramberry_backend
     tasks/RMTaskController.cpp
     agent/Agent.cpp
     agent/NKStudyScheduleService.cpp
+    canvas/CanvasFeed.cpp
     notifications/NotificationController.cpp
     notifications/ReminderScheduler.cpp
     schedule/NKScheduleEditor.cpp
@@ -41,8 +42,10 @@ add_executable(cramberry_tests
     tests/test_manage_study_preferences.cpp
     tests/test_notification_settings.cpp
     tests/test_jo_schedule.cpp
+    tests/test_canvas_feed.cpp
 )
 target_link_libraries(cramberry_tests PRIVATE cramberry_backend GTest::gmock_main)
+target_compile_definitions(cramberry_tests PRIVATE CRAMBERRY_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests")
 gtest_discover_tests(cramberry_tests)
 
 # ---------------------------------------------------------------------------
@@ -63,6 +66,8 @@ if(CRAMBERRY_BUILD_SERVER AND Drogon_FOUND AND OpenSSL_FOUND)
         agent/ChatRun.cpp
         agent/GeminiClient.cpp
         agent/Planning.cpp
+        canvas/CanvasFeedClient.cpp
+        canvas/CanvasRoutes.cpp
         common/Http.cpp
         common/Json.cpp
         data-api/Database.cpp

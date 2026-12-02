@@ -55,6 +55,7 @@ Get-Content backend/.env | Where-Object { $_ -match '^\s*[^#\s][^=]*=\s*\S' } | 
 | `CRAMBERRY_HOST` / `CRAMBERRY_PORT` | `127.0.0.1` / `8080` | Listen address |
 | `CRAMBERRY_CORS_ORIGIN` | *(unset)* | Frontend origin, e.g. `http://localhost:3000` |
 | `CRAMBERRY_AUTO_REPLAN` | `1` | Re-plan in the background after task or preference changes |
+| `CRAMBERRY_CANVAS_HOSTS` | none | Schools' own Canvas domains the Canvas import may fetch from, besides `*.instructure.com` (comma separated) |
 | `CRAMBERRY_THREADS` / `CRAMBERRY_WORKERS` | `4` / `4` | HTTP threads / worker threads for slow work |
 
 ## REST API

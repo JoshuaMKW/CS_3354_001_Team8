@@ -174,6 +174,17 @@ export default function CreateSchedule() {
             </div>
           </section>
 
+          <section className="panel" aria-label="Import from Canvas">
+            <div className="rowhead">
+              <h2>Import from Canvas</h2>
+              <span className="req">calendar feed</span>
+            </div>
+            <p className="cs-copy">Paste your Canvas calendar feed link and Cramberry brings in your assignment and exam deadlines.</p>
+            <div className="actions cs-result-actions">
+              <Link className="btn vs-a" to="/schedule/create/canvas">Import from Canvas</Link>
+            </div>
+          </section>
+
           <section className="panel" aria-label="Study settings">
             <div className="rowhead">
               <h2>Study hours</h2>

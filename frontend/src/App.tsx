@@ -8,6 +8,7 @@ import ViewSchedule from './pages/schedule/ViewSchedule';
 import EditSchedule from './pages/schedule/EditSchedule';
 import CreateSchedule from './pages/schedule/CreateSchedule';
 import UploadSyllabus from './pages/schedule/UploadSyllabus';
+import ImportCanvas from './pages/schedule/ImportCanvas';
 import StudySettings from './pages/planner/StudySettings';
 import AIAssistant from './pages/AIAssistant';
 import Profile from './pages/account/Profile';
@@ -29,6 +30,7 @@ export default function App() {
       <Route path="/schedule/edit" element={authed(<EditSchedule />)} />
       <Route path="/schedule/create" element={authed(<CreateSchedule />)} />
       <Route path="/schedule/create/upload" element={authed(<UploadSyllabus />)} />
+      <Route path="/schedule/create/canvas" element={authed(<ImportCanvas />)} />
 
       <Route path="/planner" element={<Navigate to="/planner/settings" replace />} />
       <Route path="/planner/settings" element={authed(<StudySettings />)} />
