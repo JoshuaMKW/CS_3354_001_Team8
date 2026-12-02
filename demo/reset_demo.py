@@ -3,7 +3,7 @@
 
 Run against a running backend:  python3 demo/reset_demo.py [--api http://127.0.0.1:8080]
 
-Every run converges to the same shape: it wipes Sam's courses, tasks, schedule and shares,
+Every run converges to the same shape: it wipes Claude's courses, tasks, schedule and shares,
 rebuilds them from WEEK below with due dates relative to today (US Central), generates this
 week's plan, and writes demo/CUE_CARD.md from the plan it just made.
 """
@@ -24,7 +24,7 @@ DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 DEMO_DIR = Path(__file__).resolve().parent
 
-SAM = {"email": "student@cramberry.test", "password": "Cramberry123", "name": "Sam Rivera"}
+SAM = {"email": "student@cramberry.test", "password": "Cramberry123", "name": "Claude Shannon"}
 FRIEND = {"email": "friend@cramberry.test", "password": "Cramberry123", "name": "Jordan Park"}
 
 
@@ -300,7 +300,7 @@ def cue_card(api_base, now_local, plan, move):
         f"Built {now_local.strftime('%a %b %-d, %Y %-I:%M %p')} US Central against {api_base}.",
         "Block times change on every reset, so use the card from the latest run.",
         "",
-        "Sign in as student@cramberry.test / Cramberry123 (Sam Rivera).",
+        "Sign in as student@cramberry.test / Cramberry123 (Claude Shannon).",
         "",
         "## This week's plan",
         "",
@@ -330,8 +330,8 @@ def cue_card(api_base, now_local, plan, move):
          "I have a CS 3354 quiz Friday at 10am, about 2h prep. Add it and replan my week"),
         ("Mark done. Type:", "Mark Physics Homework 7 done"),
         ("Sharing. Sign out, sign in as friend@cramberry.test / Cramberry123 (Jordan Park), "
-         "open Shared with me to see Sam's week.", None),
-        ("Upload syllabus. Back as Sam: Schedule > Create Schedule > Upload Syllabus, course CS 3354, "
+         "open Shared with me to see Claude's week.", None),
+        ("Upload syllabus. Back as Claude: Schedule > Create Schedule > Upload Syllabus, course CS 3354, "
          f"file {DEMO_DIR / 'CS3354_syllabus.txt'}. It finds 4 deadlines (Dec 7, 9, 11, 14).", None),
     ]
     for i, (say, text) in enumerate(beats, 1):
@@ -368,7 +368,7 @@ def main():
     sam.call("POST", "/api/schedule/shares", {"email": FRIEND["email"]})
     shared = friend.call("GET", "/api/schedule/shared-with-me")["shares"]
     if not any(s.get("ownerName") == SAM["name"] for s in shared):
-        sys.exit("Jordan can't see Sam's shared schedule")
+        sys.exit("Jordan can't see Claude's shared schedule")
 
     dash = sam.call("GET", "/api/dashboard")
     overdue = [t["title"] for t in dash["overdue"]]
