@@ -62,15 +62,17 @@ public:
     static std::string schedulePrompt(const StudyPreferences& prefs,
                                       const std::vector<Assignment>& assignments);
     static std::vector<StudyBlock> parseSchedule(const std::string& modelText);
+    static Json::Value scheduleSchema();
     // The JSON body sent to the configured API, and the model's text pulled out of its reply.
+    // With a schema (a JSON Schema object) the provider must answer with JSON matching it.
     static Json::Value requestBody(const GeminiConfig& config, const std::string& systemInstruction,
-                                   const std::string& userText, bool wantJson);
+                                   const std::string& userText, const Json::Value* schema);
     static std::string replyText(const GeminiConfig& config, const Json::Value& reply);
 
 private:
     // Sends one generateContent request and returns the model's text.
     std::string generate(const std::string& systemInstruction, const std::string& userText,
-                         bool wantJson);
+                         const Json::Value* schema);
 
     GeminiConfig config_;
     trantor::EventLoopThread loopThread_;  // the HTTP clients' own loop, so sync calls can't deadlock

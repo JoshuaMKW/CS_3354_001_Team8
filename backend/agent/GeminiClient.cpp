@@ -27,39 +27,6 @@ constexpr const char* kScheduleInstruction =
     "Reply with JSON only, in this shape: "
     "{\"blocks\":[{\"assignmentId\":\"...\",\"title\":\"...\",\"day\":\"Mon\",\"start\":\"16:00\",\"end\":\"17:00\"}]}";
 
-// OpenRouter structured output: {"blocks":[{"assignmentId","title","day","start","end"}]}.
-Json::Value scheduleResponseFormat() {
-    Json::Value text;
-    text["type"] = "string";
-    Json::Value day = text;
-    for (const char* d : {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"}) day["enum"].append(d);
-    Json::Value clock = text;  // 24-hour "HH:MM"; without it Haiku sometimes wrote "4:00 PM"
-    clock["pattern"] = "^([01][0-9]|2[0-3]):[0-5][0-9]$";
-
-    Json::Value block;
-    block["type"] = "object";
-    block["additionalProperties"] = false;
-    for (const char* field : {"assignmentId", "title", "day", "start", "end"}) {
-        block["required"].append(field);
-        const std::string name = field;
-        block["properties"][field] = name == "day" ? day : (name == "start" || name == "end") ? clock : text;
-    }
-
-    Json::Value schema;
-    schema["type"] = "object";
-    schema["additionalProperties"] = false;
-    schema["required"].append("blocks");
-    schema["properties"]["blocks"]["type"] = "array";
-    schema["properties"]["blocks"]["items"] = block;
-
-    Json::Value format;
-    format["type"] = "json_schema";
-    format["json_schema"]["name"] = "study_schedule";
-    format["json_schema"]["strict"] = true;
-    format["json_schema"]["schema"] = schema;
-    return format;
-}
-
 std::string stripCodeFence(std::string text) {
     const auto first = text.find("```");
     if (first == std::string::npos) return text;
@@ -145,6 +112,33 @@ std::string GeminiClient::schedulePrompt(const StudyPreferences& prefs,
     return "Plan this week for the student:\n" + json::write(input);
 }
 
+// {"blocks":[{"assignmentId","title","day","start","end"}]}
+Json::Value GeminiClient::scheduleSchema() {
+    Json::Value text;
+    text["type"] = "string";
+    Json::Value day = text;
+    for (const char* d : {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"}) day["enum"].append(d);
+    Json::Value clock = text;  // 24-hour "HH:MM"; without it Haiku sometimes wrote "4:00 PM"
+    clock["pattern"] = "^([01][0-9]|2[0-3]):[0-5][0-9]$";
+
+    Json::Value block;
+    block["type"] = "object";
+    block["additionalProperties"] = false;
+    for (const char* field : {"assignmentId", "title", "day", "start", "end"}) {
+        block["required"].append(field);
+        const std::string name = field;
+        block["properties"][field] = name == "day" ? day : (name == "start" || name == "end") ? clock : text;
+    }
+
+    Json::Value schema;
+    schema["type"] = "object";
+    schema["additionalProperties"] = false;
+    schema["required"].append("blocks");
+    schema["properties"]["blocks"]["type"] = "array";
+    schema["properties"]["blocks"]["items"] = block;
+    return schema;
+}
+
 std::vector<StudyBlock> GeminiClient::parseSchedule(const std::string& modelText) {
     const auto parsed = json::parse(stripCodeFence(modelText));
     if (!parsed) throw std::runtime_error("Gemini's answer was not valid JSON");
@@ -163,7 +157,8 @@ std::vector<StudyBlock> GeminiClient::parseSchedule(const std::string& modelText
 
 std::vector<StudyBlock> GeminiClient::proposeSchedule(const StudyPreferences& prefs,
                                                       const std::vector<Assignment>& assignments) {
-    return parseSchedule(generate(kScheduleInstruction, schedulePrompt(prefs, assignments), true));
+    static const Json::Value schema = scheduleSchema();
+    return parseSchedule(generate(kScheduleInstruction, schedulePrompt(prefs, assignments), &schema));
 }
 
 std::string GeminiClient::reply(const std::string& context, const std::string& message) {
@@ -172,11 +167,11 @@ std::string GeminiClient::reply(const std::string& context, const std::string& m
         "tasks and schedule below. Be brief and practical. You can't change their data; if they "
         "ask you to, tell them which page to use. Times are UTC unless a day name is given.\n\n" +
         context;
-    return generate(instruction, message, false);
+    return generate(instruction, message, nullptr);
 }
 
 Json::Value GeminiClient::requestBody(const GeminiConfig& config, const std::string& systemInstruction,
-                                      const std::string& userText, bool wantJson) {
+                                      const std::string& userText, const Json::Value* schema) {
     Json::Value body;
     if (config.api == GeminiConfig::Api::OpenRouter) {
         body["model"] = config.model;
@@ -188,7 +183,12 @@ Json::Value GeminiClient::requestBody(const GeminiConfig& config, const std::str
         // A strict schema makes the provider enforce the reply's shape. Plain
         // {"type":"json_object"} only asks for JSON, and Claude Haiku now and then
         // answered with something that didn't parse, sending the plan to the fallback.
-        if (wantJson) body["response_format"] = scheduleResponseFormat();
+        if (schema) {
+            body["response_format"]["type"] = "json_schema";
+            body["response_format"]["json_schema"]["name"] = "cramberry_response";
+            body["response_format"]["json_schema"]["strict"] = true;
+            body["response_format"]["json_schema"]["schema"] = *schema;
+        }
         if (!config.reasoning) body["reasoning"]["enabled"] = false;
         return body;
     }
@@ -196,7 +196,10 @@ Json::Value GeminiClient::requestBody(const GeminiConfig& config, const std::str
     body["contents"][0]["role"] = "user";
     body["contents"][0]["parts"][0]["text"] = userText;
     body["generationConfig"]["temperature"] = 0.2;
-    if (wantJson) body["generationConfig"]["responseMimeType"] = "application/json";
+    if (schema) {
+        body["generationConfig"]["responseMimeType"] = "application/json";
+        body["generationConfig"]["responseJsonSchema"] = *schema;
+    }
     return body;
 }
 
@@ -215,12 +218,12 @@ std::string GeminiClient::replyText(const GeminiConfig& config, const Json::Valu
 }
 
 std::string GeminiClient::generate(const std::string& systemInstruction, const std::string& userText,
-                                   bool wantJson) {
+                                   const Json::Value* schema) {
     const bool openRouter = config_.api == GeminiConfig::Api::OpenRouter;
     const char* name = openRouter ? "OpenRouter" : "Gemini";
 
     auto request = drogon::HttpRequest::newHttpJsonRequest(
-        requestBody(config_, systemInstruction, userText, wantJson));
+        requestBody(config_, systemInstruction, userText, schema));
     request->setMethod(drogon::Post);
     if (openRouter) {
         request->setPath("/api/v1/chat/completions");

@@ -111,7 +111,8 @@ TEST(Gemini, OpenRouterRequestUsesChatCompletionsShape) {
     EXPECT_EQ(config.host, "https://openrouter.ai");
     EXPECT_EQ(config.model, "anthropic/claude-haiku-5.5");
 
-    const auto body = GeminiClient::requestBody(config, "rules", "plan my week", true);
+    const auto schema = GeminiClient::scheduleSchema();
+    const auto body = GeminiClient::requestBody(config, "rules", "plan my week", &schema);
     EXPECT_EQ(body["model"].asString(), "anthropic/claude-haiku-5.5");
     EXPECT_EQ(body["messages"][0]["role"].asString(), "system");
     EXPECT_EQ(body["messages"][0]["content"].asString(), "rules");
@@ -126,11 +127,25 @@ TEST(Gemini, OpenRouterRequestUsesChatCompletionsShape) {
     EXPECT_FALSE(body.isMember("contents"));
     EXPECT_FALSE(body["reasoning"]["enabled"].asBool());
 
-    EXPECT_FALSE(GeminiClient::requestBody(config, "rules", "hi", false).isMember("response_format"));
+    EXPECT_FALSE(GeminiClient::requestBody(config, "rules", "hi", nullptr).isMember("response_format"));
 
     auto reasoning = config;
     reasoning.reasoning = true;
-    EXPECT_FALSE(GeminiClient::requestBody(reasoning, "rules", "hi", false).isMember("reasoning"));
+    EXPECT_FALSE(GeminiClient::requestBody(reasoning, "rules", "hi", nullptr).isMember("reasoning"));
+}
+
+TEST(Gemini, GeminiRequestCarriesTheSchema) {
+    const auto schema = GeminiClient::scheduleSchema();
+    const auto body = GeminiClient::requestBody(GeminiConfig{}, "rules", "plan my week", &schema);
+    EXPECT_EQ(body["systemInstruction"]["parts"][0]["text"].asString(), "rules");
+    EXPECT_EQ(body["contents"][0]["parts"][0]["text"].asString(), "plan my week");
+    EXPECT_EQ(body["generationConfig"]["responseMimeType"].asString(), "application/json");
+    EXPECT_EQ(body["generationConfig"]["responseJsonSchema"], schema);
+    EXPECT_FALSE(body.isMember("response_format"));
+
+    const auto plain = GeminiClient::requestBody(GeminiConfig{}, "rules", "hi", nullptr);
+    EXPECT_FALSE(plain["generationConfig"].isMember("responseMimeType"));
+    EXPECT_FALSE(plain["generationConfig"].isMember("responseJsonSchema"));
 }
 
 TEST(Gemini, ReadsTextFromEitherApi) {
