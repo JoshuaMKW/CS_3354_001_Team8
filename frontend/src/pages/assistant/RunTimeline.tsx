@@ -23,6 +23,8 @@ function useNow(on: boolean): number {
 }
 
 function StepRow({ step, elapsed }: { step: ChatStep; elapsed: number | undefined }) {
+  // A failed step leads with its specific reasons; the generic message becomes a quiet footnote.
+  const reasons = step.state === 'failed' && step.details && step.details.length > 0 ? step.details : undefined;
   return (
     <li className={`ai-step ai-step-${step.kind} is-${step.state}`}>
       <span key={step.state} className="ai-step-icon" aria-hidden="true">{ICON[step.state]}</span>
@@ -35,11 +37,22 @@ function StepRow({ step, elapsed }: { step: ChatStep; elapsed: number | undefine
           {elapsed !== undefined && <span className="ai-step-ms">{formatMs(elapsed)}</span>}
         </div>
         {step.thought && <p className="ai-step-thought">{step.thought}</p>}
-        {step.detail && <p className="ai-step-detail">{step.detail}</p>}
-        {step.details && step.details.length > 0 && (
-          <ul className="ai-step-details">
-            {step.details.map((d, i) => <li key={i}>{d}</li>)}
-          </ul>
+        {reasons ? (
+          <>
+            <ul className="ai-step-reasons">
+              {reasons.map((d, i) => <li key={i}>{d}</li>)}
+            </ul>
+            {step.detail && <p className="ai-step-detail">{step.detail}</p>}
+          </>
+        ) : (
+          <>
+            {step.detail && <p className="ai-step-detail">{step.detail}</p>}
+            {step.details && step.details.length > 0 && (
+              <ul className="ai-step-details">
+                {step.details.map((d, i) => <li key={i}>{d}</li>)}
+              </ul>
+            )}
+          </>
         )}
       </div>
     </li>
