@@ -163,6 +163,83 @@ TEST(Gemini, ReadsTextFromEitherApi) {
     EXPECT_THROW(GeminiClient::replyText(GeminiConfig::openRouter("key"), *empty), std::runtime_error);
 }
 
+TEST(Gemini, OpenRouterChatCarriesToolsToolCallsAndOneResultPerCall) {
+    Json::Value params;
+    params["type"] = "object";
+    const std::vector<ToolDeclaration> tools = {{"replan_week", "Rebuild this week's plan", params}};
+    Json::Value args;
+    args["task"] = "T1";
+    const std::vector<ChatMessage> messages = {
+        {ChatMessage::Role::System, "rules", {}, ""},
+        {ChatMessage::Role::User, "replan", {}, ""},
+        {ChatMessage::Role::Assistant, "", {{"call_1", "replan_week", Json::Value()}, {"call_2", "x", args}}, ""},
+        {ChatMessage::Role::Tool, R"({"ok":true})", {}, "call_1"},
+        {ChatMessage::Role::Tool, R"({"ok":false})", {}, "call_2"},
+    };
+    const auto body = GeminiClient::chatRequestBody(GeminiConfig::openRouter("key"), messages, tools);
+    ASSERT_EQ(body["messages"].size(), 5u);
+    EXPECT_EQ(body["messages"][0]["role"].asString(), "system");
+    EXPECT_EQ(body["messages"][1]["content"].asString(), "replan");
+    const auto& assistant = body["messages"][2];
+    EXPECT_EQ(assistant["role"].asString(), "assistant");
+    EXPECT_TRUE(assistant["content"].isNull());
+    EXPECT_EQ(assistant["tool_calls"][0]["id"].asString(), "call_1");
+    EXPECT_EQ(assistant["tool_calls"][0]["type"].asString(), "function");
+    EXPECT_EQ(assistant["tool_calls"][0]["function"]["name"].asString(), "replan_week");
+    EXPECT_EQ(assistant["tool_calls"][0]["function"]["arguments"].asString(), "{}");
+    EXPECT_EQ(assistant["tool_calls"][1]["function"]["arguments"].asString(), R"({"task":"T1"})");
+    EXPECT_EQ(body["messages"][3]["role"].asString(), "tool");
+    EXPECT_EQ(body["messages"][3]["tool_call_id"].asString(), "call_1");
+    EXPECT_EQ(body["messages"][4]["tool_call_id"].asString(), "call_2");
+    EXPECT_EQ(body["tools"][0]["type"].asString(), "function");
+    EXPECT_EQ(body["tools"][0]["function"]["name"].asString(), "replan_week");
+    EXPECT_EQ(body["tools"][0]["function"]["parameters"], params);
+    EXPECT_FALSE(body.isMember("response_format"));
+    EXPECT_FALSE(body["reasoning"]["enabled"].asBool());
+
+    EXPECT_FALSE(GeminiClient::chatRequestBody(GeminiConfig::openRouter("key"), messages, {}).isMember("tools"));
+}
+
+TEST(Gemini, ReadsToolCallsWithTheirNoteFromOpenRouter) {
+    const auto reply = json::parse(R"({"choices":[{"finish_reason":"tool_calls","message":{
+        "content":"I'll add the quiz.","tool_calls":[
+        {"id":"a","type":"function","function":{"name":"create_task","arguments":"{\"title\":\"Quiz\"}"}},
+        {"id":"b","type":"function","function":{"name":"replan_week","arguments":""}},
+        {"id":"c","type":"function","function":{"name":"set_task_status","arguments":"{not json"}}]}}]})");
+    ASSERT_TRUE(reply);
+    const auto turn = GeminiClient::parseTurn(GeminiConfig::openRouter("key"), *reply);
+    EXPECT_EQ(turn.text, "I'll add the quiz.");
+    ASSERT_EQ(turn.toolCalls.size(), 3u);
+    EXPECT_EQ(turn.toolCalls[0].id, "a");
+    EXPECT_EQ(turn.toolCalls[0].name, "create_task");
+    EXPECT_EQ(turn.toolCalls[0].arguments["title"].asString(), "Quiz");
+    EXPECT_TRUE(turn.toolCalls[1].arguments.isObject()) << "no arguments is an empty object";
+    EXPECT_TRUE(turn.toolCalls[2].arguments.isNull()) << "unparseable arguments are null";
+
+    const auto plain = json::parse(R"({"choices":[{"message":{"content":"Hi!","tool_calls":null}}]})");
+    ASSERT_TRUE(plain);
+    const auto text = GeminiClient::parseTurn(GeminiConfig::openRouter("key"), *plain);
+    EXPECT_EQ(text.text, "Hi!");
+    EXPECT_TRUE(text.toolCalls.empty());
+
+    const auto empty = json::parse(R"({"choices":[{"message":{"content":null}}]})");
+    ASSERT_TRUE(empty);
+    EXPECT_THROW(GeminiClient::parseTurn(GeminiConfig::openRouter("key"), *empty), std::runtime_error);
+}
+
+TEST(Gemini, GeminiChatIsTextOnly) {
+    const std::vector<ChatMessage> messages = {{ChatMessage::Role::System, "rules", {}, ""},
+                                               {ChatMessage::Role::User, "what's due?", {}, ""}};
+    Json::Value params;
+    const auto body = GeminiClient::chatRequestBody(GeminiConfig{}, messages, {{"replan_week", "", params}});
+    EXPECT_EQ(body["systemInstruction"]["parts"][0]["text"].asString(), "rules");
+    EXPECT_EQ(body["contents"][0]["role"].asString(), "user");
+    EXPECT_EQ(body["contents"][0]["parts"][0]["text"].asString(), "what's due?");
+    EXPECT_FALSE(body.isMember("tools"));
+    EXPECT_FALSE(GeminiClient(GeminiConfig{}).supportsTools());
+    EXPECT_TRUE(GeminiClient(GeminiConfig::openRouter("key")).supportsTools());
+}
+
 // ---------------------------------------------------------------- Agent
 
 class FixedAi : public IAiClient {

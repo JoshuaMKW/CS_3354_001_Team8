@@ -5,7 +5,7 @@
 #include <cstdio>
 #include <memory>
 
-#include "agent/ChatAssistant.h"
+#include "agent/ChatRun.h"
 
 namespace cramberry::json {
 
@@ -320,26 +320,28 @@ std::optional<NotificationSettings> notificationSettingsFromJson(const Json::Val
     return s;
 }
 
-Json::Value toJson(const ChatTurn& turn) {
+Json::Value toJson(const ChatRun& run) {
     Json::Value v;
-    v["reply"] = turn.reply;
-    v["changes"] = Json::arrayValue;
-    for (const auto& c : turn.changes) {
-        Json::Value change;
-        change["kind"] = toString(c.kind);
-        change["ok"] = c.state == ChangeResult::State::Applied;
-        if (c.state == ChangeResult::State::Skipped) change["skipped"] = true;
-        change["summary"] = c.summary;
-        if (c.error) {
-            change["error"] = c.error->message;
-            change["details"] = Json::arrayValue;
-            for (const auto& d : c.error->details) change["details"].append(d);
+    v["status"] = toString(run.status);
+    v["steps"] = Json::arrayValue;
+    for (const auto& step : run.steps) {
+        Json::Value s;
+        s["id"] = step.id;
+        s["kind"] = toString(step.kind);
+        s["title"] = step.title;
+        s["state"] = toString(step.state);
+        if (!step.thought.empty()) s["thought"] = step.thought;
+        if (!step.detail.empty()) s["detail"] = step.detail;
+        if (!step.details.empty()) {
+            for (const auto& d : step.details) s["details"].append(d);
         }
-        v["changes"].append(change);
+        if (step.ms) s["ms"] = *step.ms;
+        v["steps"].append(s);
     }
-    v["touched"]["tasks"] = turn.tasksTouched;
-    v["touched"]["schedule"] = turn.scheduleTouched;
-    v["replanTicket"] = turn.replanTicket ? Json::Value(Json::UInt64(*turn.replanTicket)) : Json::Value();
+    v["reply"] = run.reply ? Json::Value(*run.reply) : Json::Value();
+    v["touched"]["tasks"] = run.tasksTouched;
+    v["touched"]["schedule"] = run.scheduleTouched;
+    v["replanTicket"] = run.replanTicket ? Json::Value(Json::UInt64(*run.replanTicket)) : Json::Value();
     return v;
 }
 

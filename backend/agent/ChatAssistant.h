@@ -1,11 +1,12 @@
 #pragma once
 
-#include <cstdint>
-#include <optional>
+#include <chrono>
+#include <functional>
 #include <string>
 #include <vector>
 
 #include "agent/AgentController.h"
+#include "agent/ChatRun.h"
 #include "agent/GeminiClient.h"
 #include "common/Outcome.h"
 #include "schedule/ScheduleController.h"
@@ -15,28 +16,6 @@
 
 namespace cramberry {
 
-// One step the assistant tried, in the order it was planned.
-struct ChangeResult {
-    enum class Kind { CreateTask, SetTaskStatus, MoveBlock, RemoveBlock, Replan };
-    enum class State { Applied, Failed, Skipped };
-
-    Kind kind = Kind::CreateTask;
-    State state = State::Applied;
-    std::string summary;         // local time, e.g. "Moved Physics study from Wed 4:00 PM-5:00 PM to Thu 7:00 PM-8:00 PM"
-    std::optional<Error> error;  // Failed only: the controller's own message and details
-};
-
-// "createTask", "setTaskStatus", "moveBlock", "removeBlock", "replan"
-std::string toString(ChangeResult::Kind kind);
-
-struct ChatTurn {
-    std::string reply;                  // written by the backend from `changes`, plus the model's note
-    std::vector<ChangeResult> changes;  // empty for a plain question
-    bool tasksTouched = false;
-    bool scheduleTouched = false;
-    std::optional<std::uint64_t> replanTicket;  // a background re-plan a task change queued
-};
-
 // An earlier message of the same chat, so a follow-up like "make it Thursday instead" resolves.
 struct ChatHistoryEntry {
     enum class Role { Student, Assistant };
@@ -44,21 +23,33 @@ struct ChatHistoryEntry {
     std::string text;
 };
 
-// UC-7 Interact with AI Chatbot, able to act. One model call per message; every write goes
+struct ChatLimits {
+    int maxRounds = 5;                         // model calls per run
+    int maxToolCalls = 8;                      // tool calls per run
+    std::chrono::milliseconds budget{30'000};  // no new model call after this
+};
+
+// UC-7 Interact with AI Chatbot, able to act. Each request is a loop: the model reads the
+// student's week, calls tools, sees each result, and calls more or answers. Every write goes
 // through TaskController, ScheduleController or AgentController::generate, which keep all
-// validation. Blocks the calling thread (model call + optional generate): call from a worker.
+// validation. The run's timeline is written here, from what actually ran.
 class ChatAssistant {
 public:
+    using Publish = std::function<void(const ChatRun&)>;
+
     ChatAssistant(const IUserRepository& users, const ITaskRepository& taskRepo, TaskController& tasks,
                   ScheduleController& schedule, AgentController& planner, IChatModel& model,
-                  TasksChanged onTasksChanged);
+                  TasksChanged onTasksChanged, ChatLimits limits = {});
 
-    // InvalidInput for an empty or over-2000-character message, NotFound for an unknown
-    // student, Unavailable if the model call fails (nothing was written). Otherwise always a
-    // ChatTurn, even when a step failed: failures are content, not transport errors.
+    // The trimmed message, or InvalidInput when it is empty or over 2000 characters.
+    static Outcome<std::string> checkMessage(const std::string& message);
+
+    // Carries out one request (a message checkMessage accepted) and returns the finished run.
+    // Calls publish with a full copy after every change, so a reader can follow along.
+    // Blocks for up to about 50 s: call it from a worker thread, never a Drogon I/O thread.
     // Only the last 6 history entries are used, each cut to 2000 characters.
-    Outcome<ChatTurn> respond(const std::string& studentId, const std::string& message, Timestamp now,
-                              const std::vector<ChatHistoryEntry>& history = {});
+    ChatRun run(const std::string& studentId, const std::string& message, Timestamp now,
+                const std::vector<ChatHistoryEntry>& history = {}, const Publish& publish = {});
 
 private:
     const IUserRepository& users_;
@@ -68,6 +59,7 @@ private:
     AgentController& planner_;
     IChatModel& model_;
     TasksChanged onTasksChanged_;
+    ChatLimits limits_;
 };
 
 }  // namespace cramberry
