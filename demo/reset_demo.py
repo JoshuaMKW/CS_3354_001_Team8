@@ -317,10 +317,10 @@ def cue_card(api_base, now_local, plan, move):
         beats.append(("Failure beat. Do it before any replan, which would move this block. Type:",
                       f"Move my {by_key[key].short} block on {day} at {clock(b['start'])} "
                       f"to Friday at {clock(MOVE_TARGET[1])}"))
+        beats.append(("It refuses because Friday 1:00-2:15 PM is the CS 3354 lecture, and offers an open "
+                      "time. Accept it. Type:", "Yes, do that."))
         if slot:
-            beats.append(("It refuses because Friday 1:00-2:15 PM is the CS 3354 lecture. Give it a time that "
-                          "fits every rule. (Only if its reply names a specific time, say \"Yes, do that.\" "
-                          "instead. In testing it offered no time and asked again.) Type:",
+            beats.append(("Backup only, if the reply names no time. Type:",
                           f"Move it to {DAY_NAMES[DAYS.index(slot[0])]} at {clock(slot[1])}"))
     else:
         beats.append(("Failure beat skipped: no block in this plan can be moved onto the Friday lecture "
