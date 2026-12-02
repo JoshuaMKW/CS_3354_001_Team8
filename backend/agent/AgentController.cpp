@@ -3,7 +3,6 @@
 #include <trantor/utils/Logger.h>
 
 #include <algorithm>
-#include <map>
 
 #include "agent/NKStudyScheduleService.h"
 #include "agent/Planning.h"
@@ -14,8 +13,6 @@
 namespace cramberry {
 
 namespace {
-
-constexpr std::size_t kMaxChatMessage = 2000;
 
 // Keeps the real reason Gemini failed; NKStudyScheduleService only reports a generic one.
 class RecordingAi : public IAiClient {
@@ -39,25 +36,17 @@ private:
     IAiClient& inner_;
 };
 
-std::string trim(const std::string& text) {
-    const auto first = text.find_first_not_of(" \t\r\n");
-    if (first == std::string::npos) return "";
-    return text.substr(first, text.find_last_not_of(" \t\r\n") - first + 1);
-}
-
 }  // namespace
 
 AgentController::AgentController(const IUserRepository& users, const ITaskRepository& tasks,
                                  const ISettingsRepository& settings, IScheduleRepository& schedules,
-                                 IAgentRepository& runs, IAiClient* gemini, IChatModel* chat,
-                                 std::string aiEngine)
+                                 IAgentRepository& runs, IAiClient* gemini, std::string aiEngine)
     : users_(users),
       tasks_(tasks),
       settings_(settings),
       schedules_(schedules),
       runs_(runs),
       gemini_(gemini),
-      chat_(chat),
       aiEngine_(std::move(aiEngine)) {}
 
 Outcome<GeneratedPlan> AgentController::generate(const std::string& studentId,
@@ -112,47 +101,6 @@ Outcome<GeneratedPlan> AgentController::generate(const std::string& studentId,
     }
     plan->warnings = std::move(warnings);
     return std::move(*plan);
-}
-
-Outcome<std::string> AgentController::chat(const std::string& studentId, const std::string& message,
-                                           Timestamp now) {
-    if (!chat_) {
-        return Error{ErrorCode::Unavailable, "The AI assistant isn't set up on this server", {}};
-    }
-    const std::string question = trim(message);
-    if (question.empty()) return invalid("Type a question first");
-    if (question.size() > kMaxChatMessage) return invalid("Questions must be 2000 characters or fewer");
-
-    const auto student = users_.findById(studentId);
-    if (!student) return notFound("Account not found");
-
-    std::map<std::string, std::string> courseNames;
-    for (const auto& c : tasks_.listCourses(studentId)) {
-        courseNames[c.id] = c.code.empty() ? c.name : c.code;
-    }
-    std::string context = "Student: " + student->name + "\nNow: " + json::formatIsoTimestamp(now) +
-                          "\nTasks (status, title, course, due, estimate, priority 1=high):\n";
-    for (const auto& t : tasks_.listTasks(studentId, {})) {
-        if (t.status == TaskStatus::Completed && t.dueAt < now - 7 * kMinutesPerDay) continue;
-        context += "- [" + toString(t.status) + "] " + t.title;
-        if (auto it = courseNames.find(t.courseId); it != courseNames.end()) context += " (" + it->second + ")";
-        context += ", " + toString(t.type) + ", due " + json::formatIsoTimestamp(t.dueAt) + ", " +
-                   std::to_string(t.estimatedMinutes) + " min, priority " + std::to_string(t.priority) +
-                   (t.isOverdue(now) ? ", OVERDUE" : "") + "\n";
-    }
-    context += "This week's study schedule (student's local time):\n";
-    for (const auto& b : schedules_.getActiveStudyItems(studentId)) {
-        context += "- " + toString(b.time) + ": " + b.title + "\n";
-    }
-
-    try {
-        return chat_->reply(context, question);
-    } catch (const std::exception& e) {
-        LOG_WARN << "AI chat failed: " << e.what();
-        return Error{ErrorCode::Unavailable,
-                     "The AI assistant is unavailable right now. Your tasks and schedule are unaffected.",
-                     {}};
-    }
 }
 
 std::vector<GenerationRun> AgentController::history(const std::string& studentId) const {

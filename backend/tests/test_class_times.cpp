@@ -236,8 +236,8 @@ protected:
     };
 
     ScriptedAi ai;
-    AgentController withAi{users, taskRepo, settings, schedules, agentRuns, &ai, nullptr};
-    AgentController localOnly{users, taskRepo, settings, schedules, agentRuns, nullptr, nullptr};
+    AgentController withAi{users, taskRepo, settings, schedules, agentRuns, &ai};
+    AgentController localOnly{users, taskRepo, settings, schedules, agentRuns, nullptr};
     ScheduleController editor{schedules, settings, taskRepo, users};
 };
 

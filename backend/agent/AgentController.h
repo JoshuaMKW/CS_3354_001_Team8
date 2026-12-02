@@ -25,21 +25,18 @@ struct GeneratedPlan {
     std::vector<std::string> warnings;
 };
 
-// UC-5 Generate AI Study Schedule, UC-7 Interact with AI Chatbot, UC-12 Validate AI
-// Response. Gemini is tried first; if it isn't configured, fails, or proposes a
+// UC-5 Generate AI Study Schedule, UC-12 Validate AI Response. Gemini is tried first; if it isn't configured, fails, or proposes a
 // schedule that breaks the student's preferences, the local planner is used instead
 // so an AI failure never stops planning. Only a schedule that passes every check is saved.
 class AgentController {
 public:
     AgentController(const IUserRepository& users, const ITaskRepository& tasks,
                     const ISettingsRepository& settings, IScheduleRepository& schedules,
-                    IAgentRepository& runs, IAiClient* gemini, IChatModel* chat,
-                    std::string aiEngine = "gemini");
+                    IAgentRepository& runs, IAiClient* gemini, std::string aiEngine = "gemini");
 
     // Blocks the calling thread while Gemini works; call from a worker thread.
     Outcome<GeneratedPlan> generate(const std::string& studentId, std::optional<Day> onlyDay,
                                     Timestamp now);
-    Outcome<std::string> chat(const std::string& studentId, const std::string& message, Timestamp now);
     std::vector<GenerationRun> history(const std::string& studentId) const;
     // Deletes saved study blocks that overlap any course's class time, so a class added
     // after a plan was made never has a block on it, even when no new plan fits.
@@ -55,7 +52,6 @@ private:
     IScheduleRepository& schedules_;
     IAgentRepository& runs_;
     IAiClient* gemini_;
-    IChatModel* chat_;
     std::string aiEngine_;  // label for plans and runs made by gemini_
 };
 

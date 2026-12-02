@@ -17,6 +17,10 @@
 #include "tasks/ClassTimes.h"
 #include "tasks/Task.h"
 
+namespace cramberry {
+struct ChatTurn;
+}
+
 namespace cramberry::json {
 
 Timestamp nowMinutes();
@@ -55,6 +59,10 @@ std::optional<StudyPreferences> preferencesFromJson(const Json::Value& value, st
 Json::Value toJson(const NotificationSettings& settings);
 std::optional<NotificationSettings> notificationSettingsFromJson(const Json::Value& value,
                                                                  std::string& error);
+
+// {reply, changes: [{kind, ok, skipped?, summary, error?, details?}], touched: {tasks, schedule},
+//  replanTicket: number | null}
+Json::Value toJson(const ChatTurn& turn);
 
 std::string channelName(Channel channel);
 std::optional<Channel> parseChannel(std::string_view text);

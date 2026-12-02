@@ -5,6 +5,8 @@
 #include <cstdio>
 #include <memory>
 
+#include "agent/ChatAssistant.h"
+
 namespace cramberry::json {
 
 namespace {
@@ -316,6 +318,29 @@ std::optional<NotificationSettings> notificationSettingsFromJson(const Json::Val
         s.phoneNumber = value["phoneNumber"].asString();
     }
     return s;
+}
+
+Json::Value toJson(const ChatTurn& turn) {
+    Json::Value v;
+    v["reply"] = turn.reply;
+    v["changes"] = Json::arrayValue;
+    for (const auto& c : turn.changes) {
+        Json::Value change;
+        change["kind"] = toString(c.kind);
+        change["ok"] = c.state == ChangeResult::State::Applied;
+        if (c.state == ChangeResult::State::Skipped) change["skipped"] = true;
+        change["summary"] = c.summary;
+        if (c.error) {
+            change["error"] = c.error->message;
+            change["details"] = Json::arrayValue;
+            for (const auto& d : c.error->details) change["details"].append(d);
+        }
+        v["changes"].append(change);
+    }
+    v["touched"]["tasks"] = turn.tasksTouched;
+    v["touched"]["schedule"] = turn.scheduleTouched;
+    v["replanTicket"] = turn.replanTicket ? Json::Value(Json::UInt64(*turn.replanTicket)) : Json::Value();
+    return v;
 }
 
 std::string channelName(Channel channel) {

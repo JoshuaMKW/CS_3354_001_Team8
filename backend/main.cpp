@@ -25,6 +25,7 @@
 #include "agent/AgentController.h"
 #include "agent/AgentRepository.h"
 #include "agent/AgentRoutes.h"
+#include "agent/ChatAssistant.h"
 #include "agent/GeminiClient.h"
 #include "common/Http.h"
 #include "common/Json.h"
@@ -155,24 +156,30 @@ int main() {
                                                      crypto::kDefaultPasswordIterations));
         AuthGuard guard(userController, slowWork);
         TaskController taskController(tasks);
-        AgentController agent(users, tasks, settings, schedules, agentRuns, gemini.get(), gemini.get(), aiEngine);
+        AgentController agent(users, tasks, settings, schedules, agentRuns, gemini.get(), aiEngine);
         BackgroundRegenerator regenerator(agent, slowWork);
         SettingsController settingsController(settings, schedules, regenerator);
         NotificationController notificationController(notificationSettings);
         ScheduleController scheduleController(schedules, settings, tasks, users);
         InboxGateway inboxGateway(inbox);
         ScheduleSharingController scheduleSharing(scheduleShares, schedules, tasks, users, inboxGateway);
+        const bool autoReplan = env("CRAMBERRY_AUTO_REPLAN", "1") == "1";
+        const TasksChanged tasksChanged =
+            autoReplan ? TasksChanged([&regenerator](const std::string& id) { return regenerator.request(id); })
+                       : TasksChanged{};
+        std::unique_ptr<ChatAssistant> assistant;
+        if (gemini) {
+            assistant = std::make_unique<ChatAssistant>(users, tasks, taskController, scheduleController, agent,
+                                                        *gemini, tasksChanged);
+        }
 
         // ---- routes ----
         auto& app = drogon::app();
-        const bool autoReplan = env("CRAMBERRY_AUTO_REPLAN", "1") == "1";
         registerUserRoutes(app, userController, guard, slowWork);
-        registerTaskRoutes(app, taskController, guard,
-                           autoReplan ? TasksChanged([&regenerator](const std::string& id) { return regenerator.request(id); })
-                                      : TasksChanged{});
+        registerTaskRoutes(app, taskController, guard, tasksChanged);
         registerScheduleRoutes(app, scheduleController, guard);
         registerScheduleSharingRoutes(app, scheduleSharing, guard);
-        registerAgentRoutes(app, agent, regenerator, guard);
+        registerAgentRoutes(app, agent, assistant.get(), regenerator, guard);
         registerSettingsRoutes(app, settingsController, settings, guard);
         registerNotificationRoutes(app, notificationController, notificationSettings, inbox, guard);
 

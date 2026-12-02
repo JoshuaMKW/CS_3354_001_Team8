@@ -36,11 +36,14 @@ struct GeminiConfig {
     }
 };
 
-// The chatbot answers a student's question about their own tasks and schedule.
+// The chat model behind the AI assistant: one call per student message.
 class IChatModel {
 public:
     virtual ~IChatModel() = default;
-    virtual std::string reply(const std::string& context, const std::string& message) = 0;
+    // The provider must answer with JSON matching responseSchema (a JSON Schema object).
+    // Returns the raw text. Throws std::runtime_error on network, HTTP or empty answers.
+    virtual std::string respond(const std::string& instruction, const std::string& message,
+                                const Json::Value& responseSchema) = 0;
 };
 
 // The Gemini API (generativelanguage.googleapis.com). Calls block the calling thread,
@@ -52,7 +55,8 @@ public:
 
     std::vector<StudyBlock> proposeSchedule(const StudyPreferences& prefs,
                                             const std::vector<Assignment>& assignments) override;
-    std::string reply(const std::string& context, const std::string& message) override;
+    std::string respond(const std::string& instruction, const std::string& message,
+                        const Json::Value& responseSchema) override;
 
     // Exposed for unit tests.
     // Every session-sized time the student can study: inside study hours, spaced by the

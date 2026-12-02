@@ -178,18 +178,11 @@ public:
     }
 };
 
-class ThrowingChat : public IChatModel {
-public:
-    std::string reply(const std::string&, const std::string&) override {
-        throw std::runtime_error("network down");
-    }
-};
-
 class AgentTest : public ApiFixture {
 protected:
     std::string alice = addStudent("alice@utd.edu");
     FixedAi gemini;
-    AgentController agent{users, taskRepo, settings, schedules, agentRuns, &gemini, nullptr};
+    AgentController agent{users, taskRepo, settings, schedules, agentRuns, &gemini};
 };
 
 TEST_F(AgentTest, NeedsPreferencesAndTasks) {
@@ -211,7 +204,7 @@ TEST_F(AgentTest, SavesAValidGeminiSchedule) {
 }
 
 TEST_F(AgentTest, LabelsPlansWithTheConfiguredModel) {
-    AgentController haiku{users, taskRepo, settings, schedules, agentRuns, &gemini, nullptr, "claude-haiku-5.5"};
+    AgentController haiku{users, taskRepo, settings, schedules, agentRuns, &gemini, "claude-haiku-5.5"};
     ASSERT_TRUE(settings.save(alice, weekdayEvenings()));
     const auto essay = addTask(alice, "Essay", kNow + 2 * kDay, 60);
     gemini.reply = {{"Essay", essay.id, {Day::Mon, hm(16), hm(17)}}};
@@ -286,14 +279,6 @@ TEST_F(AgentTest, ImpossiblePlanIsRejectedAndOldScheduleKept) {
     EXPECT_EQ(plan.error().code, ErrorCode::Unprocessable);
     EXPECT_FALSE(plan.error().details.empty());
     EXPECT_EQ(schedules.getActiveStudyItems(alice), old);
-}
-
-TEST_F(AgentTest, ChatIsUnavailableWithoutGeminiOrWhenItFails) {
-    EXPECT_EQ(agent.chat(alice, "What's due?", kNow).error().code, ErrorCode::Unavailable);
-    ThrowingChat broken;
-    AgentController withChat{users, taskRepo, settings, schedules, agentRuns, nullptr, &broken};
-    EXPECT_EQ(withChat.chat(alice, "   ", kNow).error().code, ErrorCode::InvalidInput);
-    EXPECT_EQ(withChat.chat(alice, "What's due?", kNow).error().code, ErrorCode::Unavailable);
 }
 
 // ---------------------------------------------------------------- Schedule

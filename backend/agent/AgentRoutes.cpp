@@ -4,7 +4,26 @@
 
 namespace cramberry {
 
-void registerAgentRoutes(drogon::HttpAppFramework& app, AgentController& agent,
+namespace {
+
+std::optional<std::vector<ChatHistoryEntry>> historyFromJson(const Json::Value& value) {
+    std::vector<ChatHistoryEntry> history;
+    if (value.isNull()) return history;
+    if (!value.isArray()) return std::nullopt;
+    for (const auto& item : value) {
+        const auto& role = item["role"];
+        if (!item["text"].isString() || !role.isString() || (role.asString() != "user" && role.asString() != "assistant")) {
+            return std::nullopt;
+        }
+        history.push_back({role.asString() == "user" ? ChatHistoryEntry::Role::Student : ChatHistoryEntry::Role::Assistant,
+                           item["text"].asString()});
+    }
+    return history;
+}
+
+}  // namespace
+
+void registerAgentRoutes(drogon::HttpAppFramework& app, AgentController& agent, ChatAssistant* assistant,
                          const BackgroundRegenerator& regenerator, const AuthGuard& guard) {
     app.registerHandler(
         "/api/agent/generate",
@@ -33,17 +52,21 @@ void registerAgentRoutes(drogon::HttpAppFramework& app, AgentController& agent,
     app.registerHandler(
         "/api/agent/chat",
         guard(
-            [&agent](const http::HttpRequestPtr& req, const std::string& studentId) {
+            [assistant](const http::HttpRequestPtr& req, const std::string& studentId) {
+                if (!assistant) {
+                    return http::error(drogon::k503ServiceUnavailable, "The AI assistant isn't set up on this server");
+                }
                 const auto body = http::body(req);
                 if (!body) return http::badBody();
                 const std::string message =
                     (*body)["message"].isString() ? (*body)["message"].asString() : "";
-                return http::respond(agent.chat(studentId, message, json::nowMinutes()),
-                                     [](const std::string& reply) {
-                                         Json::Value v;
-                                         v["reply"] = reply;
-                                         return v;
-                                     });
+                const auto history = historyFromJson((*body)["history"]);
+                if (!history) {
+                    return http::error(drogon::k400BadRequest,
+                                       "history must be a list of {role: \"user\" or \"assistant\", text}");
+                }
+                return http::respond(assistant->respond(studentId, message, json::nowMinutes(), *history),
+                                     [](const ChatTurn& turn) { return json::toJson(turn); });
             },
             AuthGuard::Speed::Slow),
         {drogon::Post});

@@ -161,13 +161,9 @@ std::vector<StudyBlock> GeminiClient::proposeSchedule(const StudyPreferences& pr
     return parseSchedule(generate(kScheduleInstruction, schedulePrompt(prefs, assignments), &schema));
 }
 
-std::string GeminiClient::reply(const std::string& context, const std::string& message) {
-    const std::string instruction =
-        "You are Cramberry's study assistant. Answer the student's question using only the "
-        "tasks and schedule below. Be brief and practical. You can't change their data; if they "
-        "ask you to, tell them which page to use. Times are UTC unless a day name is given.\n\n" +
-        context;
-    return generate(instruction, message, nullptr);
+std::string GeminiClient::respond(const std::string& instruction, const std::string& message,
+                                  const Json::Value& responseSchema) {
+    return generate(instruction, message, &responseSchema);
 }
 
 Json::Value GeminiClient::requestBody(const GeminiConfig& config, const std::string& systemInstruction,
