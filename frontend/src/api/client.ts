@@ -6,6 +6,7 @@ import type {
   ReplanStatus,
   AppNotification,
   AuthResponse,
+  CanvasPreview,
   Block,
   BlocksResponse,
   ChatRequest,
@@ -212,6 +213,8 @@ export const listTasks = (filters: TaskFilters = {}) =>
     },
   });
 export const createTask = (body: CreateTaskRequest) => request<Task>('POST', '/api/tasks', { body });
+export const previewCanvasImport = (feedUrl: string) =>
+  request<CanvasPreview>('POST', '/api/import/canvas/preview', { body: { feedUrl } });
 export const getTask = (id: string) => request<Task>('GET', `/api/tasks/${encodeURIComponent(id)}`);
 export const updateTask = (id: string, body: UpdateTaskRequest) =>
   request<Task>('PATCH', `/api/tasks/${encodeURIComponent(id)}`, { body });

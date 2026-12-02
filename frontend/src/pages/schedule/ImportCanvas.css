@@ -1,0 +1,20 @@
+/* Import from Canvas. Prefix: ci-. Shares the us- layout with Upload Syllabus. */
+.ci-steps { margin: 4px 0 10px; padding-left: 22px; font-size: 15px; line-height: 1.5; }
+.ci-steps b { font-weight: 800; }
+.ci-remember { margin-top: 8px; font-size: 15px; }
+.ci-already { margin-top: 8px; }
+.ci-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) 190px; gap: 8px; align-items: center; }
+.ci-details { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0 0 30px; }
+.ci-details > select { width: 128px; }
+.ci-details > input[type="date"] { width: 150px; }
+.ci-details > input[type="time"] { width: 128px; }
+.ci-minutes { display: flex; gap: 6px; align-items: center; font-size: 14px; color: var(--quiet); }
+.ci-minutes .input { width: 64px; }
+.ci-row .input, .ci-details .input { margin-top: 0; padding: 4px 8px; font-size: 15px; }
+.ci-row .check { margin-top: 0; }
+.us-item.us-off .ci-row .input, .us-item.us-off .ci-details { opacity: .45; }
+
+@media (max-width: 640px) {
+  .ci-row { grid-template-columns: 22px 1fr; }
+  .ci-row > select { grid-column: 2; }
+}
