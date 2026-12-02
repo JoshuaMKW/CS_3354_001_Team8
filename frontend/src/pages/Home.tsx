@@ -289,16 +289,6 @@ export default function Home() {
                     <li>Completed <strong>{report.completed.length}</strong></li>
                     <li>Still due this week <strong>{report.remaining.length}</strong></li>
                     <li>Overdue this week <strong>{report.overdue.length}</strong></li>
-                    <li>
-                      Average time to finish
-                      <strong>
-                        {report.averageCompletionMinutes == null
-                          ? 'n/a'
-                          : report.averageCompletionMinutes < 1
-                            ? 'under 1 min'
-                            : formatDuration(Math.round(report.averageCompletionMinutes))}
-                      </strong>
-                    </li>
                   </ul>
                   {report.completed.length > 0 && (
                     <div className="why hm-done">
