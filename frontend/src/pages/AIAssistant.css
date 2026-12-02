@@ -86,11 +86,12 @@
 
 .ai-run { margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1.5px dashed var(--line); }
 .ai-run-toggle {
-  display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 6px; color: var(--quiet); font-size: 14px; font-weight: 800;
+  display: inline-flex; align-items: center; gap: 7px; padding: 4px 12px 4px 8px; color: var(--ink); font-size: 16px; font-weight: 800;
+  font-variant-numeric: tabular-nums;
   background: var(--pink); border: 0; border-radius: var(--wobble); cursor: pointer;
 }
-.ai-run-toggle:hover, .ai-run-toggle:focus-visible { color: var(--ink); outline: none; box-shadow: 0 0 0 2px var(--hot); }
-.ai-run-chev { display: inline-block; transition: transform .15s; }
+.ai-run-toggle:hover, .ai-run-toggle:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--hot); }
+.ai-run-chev { display: inline-block; font-size: 13px; transition: transform .15s; }
 .ai-run-toggle[aria-expanded="true"] .ai-run-chev { transform: rotate(90deg); }
 .ai-run .ai-steps { margin-top: 4px; }
 
