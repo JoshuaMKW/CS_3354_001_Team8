@@ -66,6 +66,8 @@ if(CRAMBERRY_BUILD_SERVER AND Drogon_FOUND AND OpenSSL_FOUND)
         agent/ChatRun.cpp
         agent/GeminiClient.cpp
         agent/Planning.cpp
+        canvas/CanvasFeedClient.cpp
+        canvas/CanvasRoutes.cpp
         common/Http.cpp
         common/Json.cpp
         data-api/Database.cpp

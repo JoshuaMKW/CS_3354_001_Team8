@@ -8,6 +8,7 @@
 //   GEMINI_API_KEY, GEMINI_MODEL           Gemini through Google's API
 //   CRAMBERRY_CORS_ORIGIN       e.g. http://localhost:3000 for the Next.js frontend
 //   CRAMBERRY_AUTO_REPLAN       1 (default) re-plans after task or preference changes
+//   CRAMBERRY_CANVAS_HOSTS      schools' own Canvas domains for the Canvas import, comma separated
 
 #include <drogon/drogon.h>
 #include <trantor/net/EventLoopThread.h>
@@ -27,6 +28,8 @@
 #include "agent/AgentRoutes.h"
 #include "agent/ChatAssistant.h"
 #include "agent/GeminiClient.h"
+#include "canvas/CanvasFeedClient.h"
+#include "canvas/CanvasRoutes.h"
 #include "common/Http.h"
 #include "common/Json.h"
 #include "data-api/Database.h"
@@ -183,6 +186,11 @@ int main() {
         registerAgentRoutes(app, agent, assistant.get(), chatRuns, slowWork, regenerator, guard);
         registerSettingsRoutes(app, settingsController, settings, guard);
         registerNotificationRoutes(app, notificationController, notificationSettings, inbox, guard);
+        canvas::CanvasFeedClient canvasFeeds;
+        registerCanvasRoutes(
+            app, guard, userController, taskController,
+            [&canvasFeeds](const canvas::FeedLocation& at) { return canvasFeeds.fetch(at); },
+            canvas::parseHostList(env("CRAMBERRY_CANVAS_HOSTS")));
 
         app.registerHandler("/api/health", http::open([&db, &agent](const http::HttpRequestPtr&) {
                                 Json::Value v;
