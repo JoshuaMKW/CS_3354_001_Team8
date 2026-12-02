@@ -14,11 +14,11 @@ It needs only Python 3 and talks to the backend over its HTTP API. A run takes a
 What it does, every run:
 
 - Signs in as `student@cramberry.test` and names it Claude Shannon (US Central, UTC-6).
-- Deletes Claude's tasks, courses and schedule, and any share that isn't with Jordan.
+- Deletes Claude's tasks, courses and schedule, and any share that isn't with the friend.
 - Saves study hours (weekdays 12:00-22:00, weekends 10:00-18:00, 240 min a day, 60-min sessions, 15-min breaks).
 - Adds four courses with class times and five tasks. Due dates are computed from today, so one task is always overdue.
 - Generates this week's plan and checks that it has blocks still ahead.
-- Creates `friend@cramberry.test` (Jordan Park) if missing and shares Claude's schedule with it.
+- Creates `friend@cramberry.test` (Generative Pre-Trained Transformer) if missing and shares Claude's schedule with it.
 
 Rerun it right before the demo, because block times change on every run.
 

@@ -22,7 +22,7 @@ LOCAL = timezone(timedelta(minutes=OFFSET_MIN))
 DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 SAM = {"email": "student@cramberry.test", "password": "Cramberry123", "name": "Claude Shannon"}
-FRIEND = {"email": "friend@cramberry.test", "password": "Cramberry123", "name": "Jordan Park"}
+FRIEND = {"email": "friend@cramberry.test", "password": "Cramberry123", "name": "Generative Pre-Trained Transformer"}
 
 
 @dataclass(frozen=True)
@@ -156,7 +156,7 @@ def wipe(api, friend_email):
         last = max(last, api.ticket("DELETE", f"/api/tasks/{t['id']}")[1])
     for c in api.call("GET", "/api/courses"):
         last = max(last, api.ticket("DELETE", f"/api/courses/{c['id']}")[1])
-    # The friend's share stays, so reruns don't send Jordan a new notification each time.
+    # The friend's share stays, so reruns don't send the friend a new notification each time.
     for s in api.call("GET", "/api/schedule/shares")["shares"]:
         if s.get("recipientEmail", "").lower() != friend_email:
             api.call("DELETE", f"/api/schedule/shares/{s['id']}")
@@ -240,7 +240,7 @@ def main():
     sam.call("POST", "/api/schedule/shares", {"email": FRIEND["email"]})
     shared = friend.call("GET", "/api/schedule/shared-with-me")["shares"]
     if not any(s.get("ownerName") == SAM["name"] for s in shared):
-        sys.exit("Jordan can't see Claude's shared schedule")
+        sys.exit("The friend can't see Claude's shared schedule")
 
     dash = sam.call("GET", "/api/dashboard")
     overdue = [t["title"] for t in dash["overdue"]]
