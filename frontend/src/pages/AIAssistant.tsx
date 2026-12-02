@@ -17,8 +17,8 @@ const MAX_LEN = 2000;
 const GENERATE_PROMPT = 'Generate a schedule for me';
 const NEXT_PROMPT = 'Tell me what I have to do next';
 const HISTORY_TURNS = 6;
-const GAVE_UP = "This is taking more than a minute, so I stopped waiting. Steps marked done above did happen; check your tasks and schedule.";
-const LOST = 'I lost track of this request. Check your tasks and schedule to see what changed.';
+const GAVE_UP = "This is taking more than a minute, so I stopped waiting. Steps marked done above did happen; check your deadlines and schedule.";
+const LOST = 'I lost track of this request. Check your deadlines and schedule to see what changed.';
 
 interface Pending {
   chatId: string;
@@ -28,7 +28,7 @@ interface Pending {
 function describeGenerate(r: GenerateResponse): string {
   const n = r.schedule.length;
   const who = r.engine === 'local' ? 'the built-in planner' : r.engine;
-  const lines = [`Done. I planned ${n} study block${n === 1 ? '' : 's'} for this week using ${who}.`];
+  const lines = [`Done. I planned ${n} study task${n === 1 ? '' : 's'} for this week using ${who}.`];
   if (n) {
     lines.push('');
     for (const b of r.schedule) lines.push(`- ${b.day} ${formatRange12(b.start, b.end)}: ${b.title}`);
@@ -203,8 +203,8 @@ export default function AIAssistant() {
 
   const examPrompt = `Tell me about my ${courseCode ?? 'next'} exam`;
   const suggestions = [
-    { text: GENERATE_PROMPT, note: 'Plans this week from your tasks and study hours.', run: () => void generate() },
-    { text: NEXT_PROMPT, note: 'Picks the task to start with and why.', run: () => send(NEXT_PROMPT) },
+    { text: GENERATE_PROMPT, note: 'Plans study tasks for your deadlines in your study hours.', run: () => void generate() },
+    { text: NEXT_PROMPT, note: 'Picks the deadline to work on first and why.', run: () => send(NEXT_PROMPT) },
     { text: examPrompt, note: 'What is due, when, and how to prepare.', run: () => send(examPrompt) },
   ];
 
@@ -213,7 +213,7 @@ export default function AIAssistant() {
       <PageHead
         crumb={['AI Assistant']}
         title="AI assistant"
-        subtitle="Ask about your tasks and schedule, or have Cramberry add tasks, move study blocks and replan your week."
+        subtitle="Ask about your deadlines and schedule, or have Cramberry add deadlines, move study tasks and replan your week."
       />
       <main className="ai-grid">
         <aside className="panel ai-side" aria-label="Chats">
@@ -327,7 +327,7 @@ export default function AIAssistant() {
             </button>
           </form>
           <p className="ai-foot">
-            <span>Enter sends, Shift+Enter adds a line. The assistant sees your tasks, your schedule and the last few messages.</span>
+            <span>Enter sends, Shift+Enter adds a line. The assistant sees your deadlines, your schedule and the last few messages.</span>
             <span>{draft.length}/{MAX_LEN}</span>
           </p>
         </section>

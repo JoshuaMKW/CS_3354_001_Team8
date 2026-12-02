@@ -104,7 +104,7 @@ export default function EditAccount() {
         </div>
         <div className="why">
           Your study hours are local times. Changing your time zone shifts how they map to real times, so
-          {' '}a 4 pm study block stays at 4 pm in the new zone. Regenerate your schedule after a change.
+          {' '}a 4 pm study task stays at 4 pm in the new zone. Regenerate your schedule after a change.
         </div>
         {offsetChanged && (
           <div className="alert" role="status">

@@ -96,7 +96,7 @@ export default function ViewSchedule() {
       <PageHead
         crumb={['Schedule', 'View Schedule']}
         title="Your schedule"
-        subtitle="This week's study blocks at a glance. Click a block to change it."
+        subtitle="This week's study tasks at a glance. Click one to change it."
         actions={
           <>
             <Link className="btn vs-a" to="/schedule/create">Create schedule</Link>
@@ -126,7 +126,7 @@ export default function ViewSchedule() {
             <strong>{data ? formatWeekRange(data.schedule.weekStart, offset) : 'This week'}</strong>
             {data && (
               <span className="vs-total">
-                {blocks.length} {blocks.length === 1 ? 'block' : 'blocks'}, {formatDuration(totalMinutes)} of study
+                {blocks.length} study {blocks.length === 1 ? 'task' : 'tasks'}, {formatDuration(totalMinutes)} of study
               </span>
             )}
             <CalendarLegend />
@@ -147,7 +147,7 @@ export default function ViewSchedule() {
           )}
           {data && blocks.length === 0 && (
             <div className="alert vs-empty">
-              No study blocks this week yet. Add your tasks and let Cramberry plan them.
+              No study tasks this week yet. Add your deadlines and let Cramberry plan them.
               <div className="actions">
                 <Link className="btn small vs-a" to="/schedule/create">Create schedule</Link>
               </div>
@@ -156,9 +156,9 @@ export default function ViewSchedule() {
         </section>
 
         {data && behind.length > 0 && (
-          <section className="panel vs-tasks" aria-label="Tasks on this schedule">
+          <section className="panel vs-tasks" aria-label="Deadlines on this schedule">
             <div className="rowhead">
-              <h2>Tasks behind these blocks</h2>
+              <h2>Deadlines these study tasks are for</h2>
             </div>
             <ul className="list">
               {behind.map((r) => {
@@ -179,11 +179,11 @@ export default function ViewSchedule() {
                           <span className={t.overdue ? 'vs-late' : 'muted'}>({relativeDay(t.dueAt, offset)})</span>
                         </>
                       ) : (
-                        <span className="muted">Task not found</span>
+                        <span className="muted">Deadline not found</span>
                       )}
                     </span>
                     <span className="vs-task-time">
-                      {formatDuration(r.minutes)} in {r.blocks} {r.blocks === 1 ? 'block' : 'blocks'}
+                      {formatDuration(r.minutes)} of study in {r.blocks} {r.blocks === 1 ? 'task' : 'tasks'}
                     </span>
                     <span className="vs-task-status">
                       {t ? STATUS_OPTIONS.find((o) => o.value === t.status)?.label : ''}

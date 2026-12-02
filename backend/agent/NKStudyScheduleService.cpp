@@ -36,7 +36,7 @@ NKGenerationResponse NKStudyScheduleService::generate(const NKGenerationRequest&
         if (request.onlyDay.has_value()) {
             for (const auto& block : proposed.blocks)
                 if (block.time.day != *request.onlyDay)
-                    errors.push_back("Daily plan contains a block on another day");
+                    errors.push_back("Daily plan contains a study task on another day");
         }
         if (!errors.empty()) return {false, {}, std::move(errors)};
 

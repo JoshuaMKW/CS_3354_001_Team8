@@ -89,7 +89,7 @@ export default function Profile() {
         <ul className="ac-rows">
           <li>
             <span className="ac-k">Calendar</span>
-            <span>Download this week's study blocks as an .ics file for any calendar app.</span>
+            <span>Download this week's study tasks as an .ics file for any calendar app.</span>
             <button type="button" className="btn small" onClick={() => void exportIcs()} disabled={exporting}>
               {exporting ? 'Exporting…' : 'Export my schedule'}
             </button>
@@ -111,7 +111,7 @@ export default function Profile() {
           <ul className="ac-rows">
             <li>
               <span className="ac-k">Delete</span>
-              <span>Removes your courses, tasks, preferences, schedule and notifications for good.</span>
+              <span>Removes your courses, deadlines, preferences, schedule and notifications for good.</span>
               <button type="button" className="btn small ac-danger" onClick={() => setConfirming(true)}>
                 Delete Account
               </button>

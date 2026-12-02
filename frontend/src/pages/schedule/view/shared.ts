@@ -100,12 +100,17 @@ export const STATUS_OPTIONS: { value: TaskStatus; label: string }[] = [
   { value: 'COMPLETED', label: 'Completed' },
 ];
 
-export const TYPE_OPTIONS: { value: TaskType; label: string }[] = [
-  { value: 'assignment', label: 'Assignment' },
-  { value: 'exam', label: 'Exam' },
-  { value: 'study', label: 'Study' },
-  { value: 'other', label: 'Other' },
-];
+const TYPE_LABELS: Record<TaskType, string> = { assignment: 'Assignment', exam: 'Exam', study: 'Study', other: 'Other' };
+
+/** The kinds of deadline a student can pick. 'study' is older data only: study is what Cramberry schedules for a deadline. */
+export const TYPE_OPTIONS: { value: TaskType; label: string }[] = (['assignment', 'exam', 'other'] as const).map((value) => ({
+  value,
+  label: TYPE_LABELS[value],
+}));
+
+/** The choices while editing a deadline, keeping an older 'study' type selectable so it isn't silently dropped. */
+export const typeOptionsFor = (current: TaskType) =>
+  current === 'study' ? [...TYPE_OPTIONS, { value: current, label: TYPE_LABELS[current] }] : TYPE_OPTIONS;
 
 export const PRIORITY_OPTIONS: { value: Priority; label: string }[] = [
   { value: 1, label: 'High' },
@@ -113,7 +118,7 @@ export const PRIORITY_OPTIONS: { value: Priority; label: string }[] = [
   { value: 3, label: 'Low' },
 ];
 
-export const typeLabel = (t: TaskType) => TYPE_OPTIONS.find((o) => o.value === t)?.label ?? t;
+export const typeLabel = (t: TaskType) => TYPE_LABELS[t] ?? t;
 export const priorityLabel = (p: Priority) => PRIORITY_OPTIONS.find((o) => o.value === p)?.label ?? String(p);
 
 /** "CS 3354" (or the name when there's no code). */

@@ -82,8 +82,8 @@ test('only failed steps stay visible when the timeline is collapsed', () => {
   assert.deepEqual(collapsedSteps(steps).map((s) => s.id), [2]);
 });
 
-test('the link points at the schedule when it changed, else the task list', () => {
+test('the link points at the schedule when it changed, else the deadline list', () => {
   assert.deepEqual(runLink({ tasks: true, schedule: true }), { to: '/schedule', label: 'View Schedule' });
-  assert.deepEqual(runLink({ tasks: true, schedule: false }), { to: '/', label: 'View tasks' });
+  assert.deepEqual(runLink({ tasks: true, schedule: false }), { to: '/', label: 'View deadlines' });
   assert.equal(runLink({ tasks: false, schedule: false }), undefined);
 });

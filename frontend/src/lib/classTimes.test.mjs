@@ -45,17 +45,17 @@ test('the legend lists every class kind first, with the swatch its blocks use', 
   for (const k of KIND_OPTIONS) {
     assert.ok(tokens(CLASS_KIND[k.value].block).includes(CLASS_KIND[k.value].swatch), k.value);
   }
-  assert.deepEqual(items.slice(KIND_OPTIONS.length).map((i) => i.label), ['Study block', 'Personal time']);
+  assert.deepEqual(items.slice(KIND_OPTIONS.length).map((i) => i.label), ['Study task', 'Personal time']);
 });
 
 test('the legend shows Selected only when asked', () => {
   assert.ok(!legendItems().some((i) => i.label === 'Selected'));
   assert.deepEqual(legendItems({ selected: true }).slice(KIND_OPTIONS.length).map((i) => i.label),
-    ['Study block', 'Selected', 'Personal time']);
+    ['Study task', 'Selected', 'Personal time']);
 });
 
 test('the legend drops personal time when told to', () => {
-  assert.deepEqual(legendItems({ personal: false }).slice(KIND_OPTIONS.length).map((i) => i.label), ['Study block']);
+  assert.deepEqual(legendItems({ personal: false }).slice(KIND_OPTIONS.length).map((i) => i.label), ['Study task']);
 });
 
 test('a meeting must end after it starts', () => {

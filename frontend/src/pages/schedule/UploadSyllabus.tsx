@@ -109,7 +109,7 @@ export default function UploadSyllabus() {
       let error: string | undefined;
       if (!r.title.trim()) error = 'Needs a title.';
       else if (!fromLocalInputs(r.date, r.time || '23:59', offset)) error = 'Needs a due date.';
-      else if (!/^\d+$/.test(r.est.trim())) error = 'Estimate must be whole minutes.';
+      else if (!/^\d+$/.test(r.est.trim())) error = 'Study time must be whole minutes.';
       if (error) invalid = true;
       return { ...r, error };
     });
@@ -176,7 +176,7 @@ export default function UploadSyllabus() {
       <PageHead
         crumb={['Schedule', 'Create Schedule', 'Upload Syllabus']}
         title="Upload syllabus"
-        subtitle="Cramberry finds the deadlines in your syllabus. Check them, fix anything it got wrong, then add them as tasks."
+        subtitle="Cramberry finds the deadlines in your syllabus. Check them, fix anything it got wrong, then add them."
         actions={<Link className="btn vs-a" to="/schedule/create">Back to Create schedule</Link>}
       />
       <main className="us-grid">
@@ -187,7 +187,7 @@ export default function UploadSyllabus() {
           </div>
           <div className="why us-note">
             Plain text only: a <b>.txt</b> or <b>.md</b> file, or paste the text. PDF and Word files aren't
-            supported yet. Dates are found on this device; nothing is sent until you add the tasks.
+            supported yet. Dates are found on this device; nothing is sent until you add the deadlines.
           </div>
 
           <div className="field">
@@ -257,7 +257,7 @@ export default function UploadSyllabus() {
           </div>
           {done && done.count > 0 && (
             <div className="alert us-done" role="status">
-              Added {done.count} {done.count === 1 ? 'task' : 'tasks'}{done.course ? ` to ${done.course}` : ''}. Cramberry
+              Added {done.count} {done.count === 1 ? 'deadline' : 'deadlines'}{done.course ? ` to ${done.course}` : ''}. Cramberry
               will re-plan your week.
               <div className="actions">
                 <Link className="btn small primary vs-a" to="/schedule/create">Generate my schedule</Link>
@@ -281,7 +281,7 @@ export default function UploadSyllabus() {
                   <span>Type</span>
                   <span>Due date</span>
                   <span>Time</span>
-                  <span>Minutes</span>
+                  <span>Study min</span>
                 </div>
               )}
               <ul className="us-rows">
@@ -295,7 +295,7 @@ export default function UploadSyllabus() {
                       </select>
                       <input type="date" className={`input${r.error && /date|due/i.test(r.error) ? ' bad' : ''}`} aria-label="Due date" value={r.date} onChange={(e) => update(r.key, { date: e.target.value })} />
                       <input type="time" className="input" aria-label="Due time" value={r.time} onChange={(e) => update(r.key, { time: e.target.value })} />
-                      <input className={`input${r.error && /estimat|minutes/i.test(r.error) ? ' bad' : ''}`} inputMode="numeric" aria-label="Estimated minutes" value={r.est} onChange={(e) => update(r.key, { est: e.target.value })} />
+                      <input className={`input${r.error && /estimat|minutes/i.test(r.error) ? ' bad' : ''}`} inputMode="numeric" aria-label="Study time needed (minutes)" value={r.est} onChange={(e) => update(r.key, { est: e.target.value })} />
                     </div>
                     {r.line != null && <p className="us-source">Line {r.line}: {r.source}</p>}
                     {r.error && <p className="errtext">{r.error}</p>}
@@ -313,7 +313,7 @@ export default function UploadSyllabus() {
             <div className="summary">
               {topError ? <p className="errtext" role="alert">{topError}</p> : <span className="hint us-count">{selected.length} of {rows.length} selected</span>}
               <button type="button" className="btn primary" disabled={!selected.length || adding} onClick={() => void addTasks()}>
-                {adding ? 'Adding…' : `Add ${selected.length} ${selected.length === 1 ? 'task' : 'tasks'}`}
+                {adding ? 'Adding…' : `Add ${selected.length} ${selected.length === 1 ? 'deadline' : 'deadlines'}`}
               </button>
             </div>
           )}

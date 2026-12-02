@@ -1,4 +1,4 @@
-// "Study block" side panel of the Edit Schedule wireframe.
+// "Study task" side panel of the Edit Schedule wireframe.
 
 import type { Course, Day, TaskStatus } from '../../../api/types';
 import { formatDuration, formatTime12, type WeekDate } from '../../../lib/time';
@@ -60,7 +60,7 @@ export function BlockPanel(p: BlockPanelProps) {
 
   return (
     <>
-      <div className="rowhead"><h2>Study block</h2></div>
+      <div className="rowhead"><h2>Study task</h2></div>
       <div className="field">
         <label htmlFor="es-title">Title</label>
         <input id="es-title" className="input" value={draft.title} maxLength={200}
@@ -112,7 +112,7 @@ export function BlockPanel(p: BlockPanelProps) {
         </div>
       </div>
       <div className="field">
-        <div className="rowhead"><label id="es-status-label">Status</label></div>
+        <div className="rowhead"><label id="es-status-label">Deadline status</label></div>
         <div className="seg" role="radiogroup" aria-labelledby="es-status-label">
           {STATUSES.map(([value, label]) => (
             <span
@@ -144,7 +144,7 @@ export function BlockPanel(p: BlockPanelProps) {
         </div>
       </div>
       <div className="why">
-        <div className="rowhead"><span>Why this block?</span></div>
+        <div className="rowhead"><span>Why this study task?</span></div>
         {p.why}
       </div>
       <div className="field">
@@ -166,10 +166,10 @@ export function BlockPanel(p: BlockPanelProps) {
         }}
       >
         <span className={`box${p.rebalance ? ' on' : ''}`} aria-hidden="true">{p.rebalance ? 'x' : ''}</span>
-        <span>Rebalance my other study blocks after saving</span>
+        <span>Rebalance my other study tasks after saving</span>
       </div>
       {p.taskDirty && (
-        <p className="hint">Marking a task completed, or undoing that, makes the planner re-plan your whole week.</p>
+        <p className="hint">Marking the deadline completed, or undoing that, makes the planner re-plan your whole week.</p>
       )}
       {p.errors.length > 0 && (
         <div className="errtext" role="alert">
@@ -178,7 +178,7 @@ export function BlockPanel(p: BlockPanelProps) {
       )}
       {p.notice && <p className="hint" role="status">{p.notice}</p>}
       <div className="footbuttons">
-        <button type="button" className="linkish" onClick={p.onRemove} disabled={p.busy}>Remove block</button>
+        <button type="button" className="linkish" onClick={p.onRemove} disabled={p.busy}>Remove study task</button>
         <div className="actions">
           <button type="button" className="btn" onClick={p.onDiscard} disabled={p.busy}>Discard</button>
           <button type="button" className="btn primary" onClick={p.onSave} disabled={p.busy} aria-busy={p.saving}>

@@ -77,7 +77,7 @@ export function CoursesPanel({ courses, onChanged }: Props) {
         <h2>Courses</h2>
       </div>
       {courses.length === 0 ? (
-        <p className="hint">No courses yet. Add the ones you're taking so tasks can be grouped by course.</p>
+        <p className="hint">No courses yet. Add the ones you're taking so deadlines can be grouped by course.</p>
       ) : (
         <ul className="list cs-courses">
           {courses.map((c) =>
@@ -115,7 +115,7 @@ export function CoursesPanel({ courses, onChanged }: Props) {
                 </span>
                 {confirmDelete === c.id ? (
                   <span className="cs-row-actions">
-                    <span className="cs-confirm">Delete? Its tasks are kept.</span>
+                    <span className="cs-confirm">Delete? Its deadlines are kept.</span>
                     <button type="button" className="linkish" disabled={rowBusy === c.id} onClick={() => void remove(c.id)}>Yes, delete</button>
                     <button type="button" className="linkish" onClick={() => setConfirmDelete(null)}>Keep</button>
                   </span>

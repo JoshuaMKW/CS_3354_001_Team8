@@ -3,7 +3,7 @@
 // and a deadline word (due, exam, quiz, project, assignment, midterm, final, ...).
 // Pure functions with no imports, so `node create/syllabus.check.mjs` can test it directly.
 
-export type DraftType = 'assignment' | 'exam' | 'study' | 'other';
+export type DraftType = 'assignment' | 'exam' | 'other';
 
 export interface DraftDeadline {
   /** 1-based line number in the source text. */
@@ -165,7 +165,6 @@ export function guessType(text: string): DraftType {
   const workWord = /\b(projects?|reports?|papers?|essays?|presentations?|assignments?|homework)\b/i.test(text);
   if (/\b(exams?|midterms?|quiz(?:zes)?|tests?)\b/i.test(text)) return 'exam';
   if (/\bfinals?\b/i.test(text) && !workWord) return 'exam';
-  if (/\b(read(?:ing)?|review|study)\b/i.test(text) && !/\b(due|submit)\b/i.test(text)) return 'study';
   if (KEYWORD.test(text)) return 'assignment';
   return 'other';
 }

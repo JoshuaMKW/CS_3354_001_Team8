@@ -24,11 +24,11 @@ export interface LegendItem {
   label: string;
 }
 
-/** The calendar legend: class kinds, then study blocks, the selected block (Edit) and personal time. */
+/** The calendar legend: class kinds, then study tasks, the selected block (Edit) and personal time. */
 export function legendItems({ selected = false, personal = true }: { selected?: boolean; personal?: boolean } = {}): LegendItem[] {
   return [
     ...KIND_OPTIONS.map((k) => ({ swatch: CLASS_KIND[k.value].swatch, label: CLASS_KIND[k.value].legend })),
-    { swatch: 'swatch-study', label: 'Study block' },
+    { swatch: 'swatch-study', label: 'Study task' },
     ...(selected ? [{ swatch: 'swatch-selected', label: 'Selected' }] : []),
     ...(personal ? [{ swatch: 'swatch-personal', label: 'Personal time' }] : []),
   ];

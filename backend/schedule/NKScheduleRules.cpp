@@ -42,21 +42,21 @@ std::vector<std::string> validateNKSchedule(
         if (a.title.empty()) problems.push_back("Assignment titles must not be blank");
         if (!validDay(a.dueDay) || a.dueMinute < 0 || a.dueMinute > kMinutesPerDay)
             problems.push_back("Assignment has an invalid deadline");
-        if (a.estimatedMinutes < 0) problems.push_back("Estimated duration cannot be negative");
+        if (a.estimatedMinutes < 0) problems.push_back("Study time needed cannot be negative");
     }
 
-    if (blocks.size() > 500) problems.push_back("The schedule exceeds 500 study blocks");
+    if (blocks.size() > 500) problems.push_back("The schedule exceeds 500 study tasks");
     for (const auto& b : blocks) {
-        if (!validRange(b.time)) problems.push_back("Study block has an invalid time range");
-        if (b.title.empty()) problems.push_back("Study block title must not be blank");
+        if (!validRange(b.time)) problems.push_back("A study task has an invalid time range");
+        if (b.title.empty()) problems.push_back("A study task title must not be blank");
         if (!knownIds.count(b.assignmentId))
-            problems.push_back("Study block refers to an unknown assignment: " + b.assignmentId);
+            problems.push_back("A study task refers to an unknown deadline: " + b.assignmentId);
     }
     for (std::size_t i = 0; i < blocks.size(); ++i) {
         for (std::size_t j = i + 1; j < blocks.size(); ++j) {
             if (validRange(blocks[i].time) && validRange(blocks[j].time) &&
                 blocks[i].time.overlaps(blocks[j].time)) {
-                problems.push_back("Study blocks overlap: " + blocks[i].title + " and " + blocks[j].title);
+                problems.push_back("Study tasks overlap: " + blocks[i].title + " and " + blocks[j].title);
             }
         }
     }

@@ -68,9 +68,9 @@ export function collapsedSteps(steps: ChatStep[]): ChatStep[] {
   return steps.filter((s) => s.state === 'failed');
 }
 
-/** Where to look at what a run changed: the schedule wins over the task list. */
+/** Where to look at what a run changed: the schedule wins over the deadline list. */
 export function runLink(touched: ChatRun['touched']): { to: string; label: string } | undefined {
   if (touched.schedule) return { to: '/schedule', label: 'View Schedule' };
-  if (touched.tasks) return { to: '/', label: 'View tasks' };
+  if (touched.tasks) return { to: '/', label: 'View deadlines' };
   return undefined;
 }

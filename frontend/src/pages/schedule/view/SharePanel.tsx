@@ -98,7 +98,7 @@ export function SharePanel() {
           <div className="rowhead">
             <h2>Share your schedule</h2>
           </div>
-          <p className="hint">Classmates you share with see this week's study blocks and class times, read-only.</p>
+          <p className="hint">Classmates you share with see this week's study tasks and class times, read-only.</p>
           <form className="vs-share-form" onSubmit={(e) => void share(e)}>
             <div className="field">
               <label htmlFor="vs-share-email">Classmate's email</label>
@@ -172,7 +172,7 @@ export function SharePanel() {
           <div className="weekbar">
             <strong>{opened.ownerName}'s schedule</strong>
             <span className="vs-total">
-              Read-only. {opened.blocks.length} {opened.blocks.length === 1 ? 'block' : 'blocks'},{' '}
+              Read-only. {opened.blocks.length} study {opened.blocks.length === 1 ? 'task' : 'tasks'},{' '}
               {formatDuration(openedMinutes)} of study
             </span>
             <CalendarLegend personal={false} />
@@ -187,7 +187,7 @@ export function SharePanel() {
             labels={{}}
             utcOffsetMinutes={0}
           />
-          {opened.blocks.length === 0 && <p className="vs-empty-note">No study blocks on this schedule yet.</p>}
+          {opened.blocks.length === 0 && <p className="vs-empty-note">No study tasks on this schedule yet.</p>}
         </section>
       )}
     </>

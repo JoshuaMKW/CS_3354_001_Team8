@@ -267,7 +267,7 @@ export default function EditSchedule() {
     } catch (e) {
       // Revert: the block never moved on the server.
       setDraft((dr) => (dr ? { ...dr, ...pickTime(draftFor(block, undefined)) } : dr));
-      setAlert({ kind: 'info', text: "Couldn't move that block", lines: errorLines(e) });
+      setAlert({ kind: 'info', text: "Couldn't move that study task", lines: errorLines(e) });
     } finally {
       setBusy(null);
     }
@@ -334,7 +334,7 @@ export default function EditSchedule() {
     const timeChanged = !sameSlot(slotOf(block), target);
     const title = draft.title.trim();
     if (!title) {
-      setErrors(['Give the block a title.']);
+      setErrors(['Give the study task a title.']);
       return;
     }
     const titleChanged = title !== block.title;
@@ -384,7 +384,7 @@ export default function EditSchedule() {
           const reason = replan.reason?.replace(/\.?$/, '.');
           report.push(reason ? `Your week was not re-planned: ${reason}` : 'Your week was not re-planned.');
           if (updated.status === 'COMPLETED') {
-            report.push(`The study blocks for "${updated.title}" stay on your schedule until you remove them.`);
+            report.push(`The study tasks for "${updated.title}" stay on your schedule until you remove them.`);
           }
         } else if (replan?.kind === 'failed') {
           report.push("The planner couldn't re-plan your week after this change, so your schedule was left as it was.", ...replan.details);
@@ -428,12 +428,12 @@ export default function EditSchedule() {
           const name = task?.title ?? block.title;
           if (timeChanged || titleChanged) {
             report.push(
-              `The new plan has no block for "${name}"${draft.status === 'COMPLETED' ? ' because it is completed' : ''}, so your time and title changes were not applied.`,
+              `The new plan has no study task for "${name}"${draft.status === 'COMPLETED' ? ' because it is completed' : ''}, so your time and title changes were not applied.`,
             );
           } else if (draft.status === 'COMPLETED') {
-            report.push(`"${name}" is completed, so its study blocks were taken off your schedule.`);
+            report.push(`"${name}" is completed, so its study tasks were taken off your schedule.`);
           } else {
-            report.push(`The new plan has no block for "${name}".`);
+            report.push(`The new plan has no study task for "${name}".`);
           }
         } else if (sameSlot(slotOf(from), to) && from.title === title) {
           finalKey = blockKey(from);
@@ -450,19 +450,19 @@ export default function EditSchedule() {
             const where = `${to.day} ${formatRange12(to.start, to.end)}`;
             blockErrors = replanned
               ? [
-                  `The new plan has no room for this block at ${where}, so it stays where the planner put it (${from.day} ${formatRange12(slotOf(from).start, slotOf(from).end)}).`,
+                  `The new plan has no room for this study task at ${where}, so it stays where the planner put it (${from.day} ${formatRange12(slotOf(from).start, slotOf(from).end)}).`,
                   ...(titleChanged ? ['Its new title was not saved either.'] : []),
                   first,
                   ...rest,
                 ]
-              : [`Couldn't save this block's ${timeChanged ? 'time' : 'title'}: ${first}`, ...rest];
+              : [`Couldn't save this study task's ${timeChanged ? 'time' : 'title'}: ${first}`, ...rest];
           }
         }
       } else if (replanned) {
         const mine = current.schedule.blocks.filter((b) => b.assignmentId === block.assignmentId);
         const keep = mine.find((b) => sameBlock(b, block)) ?? [...mine].sort((a, b) => score(a, slotOf(block)) - score(b, slotOf(block)))[0];
         finalKey = keep ? blockKey(keep) : null;
-        if (!keep) report.push(`The new plan has no block for "${task?.title ?? block.title}".`);
+        if (!keep) report.push(`The new plan has no study task for "${task?.title ?? block.title}".`);
       }
 
       // `current` is what was just fetched/returned; dataRef only catches up on the next render.
@@ -471,25 +471,25 @@ export default function EditSchedule() {
       select(finalKey, current, true);
       setErrors(blockErrors); // select() clears errors; the block's own failure must still show
       const lost = replanned && hadManualEdits
-        ? ['Earlier manual moves of other blocks were replaced by the new plan, so Undo was cleared.']
+        ? ['Earlier manual moves of other study tasks were replaced by the new plan, so Undo was cleared.']
         : [];
       if (replanned) {
         const what = rebalanced
-          ? 'your other study blocks were rebalanced'
-          : 'changing the task made the planner re-plan your week';
+          ? 'your other study tasks were rebalanced'
+          : 'changing the deadline made the planner re-plan your week';
         const lead = blockErrors.length
-          ? `${taskChanged ? 'Your task changes were saved and ' : 'Saved: '}${what}, but this block couldn't keep the time you picked.`
+          ? `${taskChanged ? 'Your deadline changes were saved and ' : 'Saved: '}${what}, but this study task couldn't keep the time you picked.`
           : blockKept && rebalance
-            ? `Saved. ${capitalize(what)}, and this block kept your time and title.`
+            ? `Saved. ${capitalize(what)}, and this study task kept your time and title.`
             : blockKept
-              ? `Saved. ${capitalize(what)}, and your changes to this block were applied on top of the new plan.`
+              ? `Saved. ${capitalize(what)}, and your changes to this study task were applied on top of the new plan.`
               : `Saved. ${capitalize(what)}.`;
         setAlert({ kind: 'info', text: lead, lines: [...report, ...lost] });
       } else if (blockErrors.length) {
         if (taskChanged) {
-          setAlert({ kind: 'info', text: "Your task changes were saved, but this block's change wasn't.", lines: report });
+          setAlert({ kind: 'info', text: "Your deadline changes were saved, but this study task's change wasn't.", lines: report });
         } else if (report.length) {
-          setAlert({ kind: 'info', text: "This block's change wasn't saved.", lines: report });
+          setAlert({ kind: 'info', text: "This study task's change wasn't saved.", lines: report });
         }
       } else if (report.length) {
         setAlert({ kind: 'info', text: 'Saved.', lines: report });
@@ -553,7 +553,7 @@ export default function EditSchedule() {
     );
     setUndo((u) => u.slice(0, -1));
     if (!block) {
-      setAlert({ kind: 'info', text: "Couldn't undo", lines: ['That block is no longer on your schedule.'] });
+      setAlert({ kind: 'info', text: "Couldn't undo", lines: ['That study task is no longer on your schedule.'] });
       return;
     }
     setBusy('undo');
@@ -591,7 +591,7 @@ export default function EditSchedule() {
       select(keep, next, true);
       setAlert({
         kind: 'info',
-        text: `Re-planned by ${r.engine === 'local' ? 'the built-in planner' : r.engine}: ${r.schedule.length} block${r.schedule.length === 1 ? '' : 's'}.`,
+        text: `Re-planned by ${r.engine === 'local' ? 'the built-in planner' : r.engine}: ${r.schedule.length} study task${r.schedule.length === 1 ? '' : 's'}.`,
         lines: r.warnings,
       });
     } catch (e) {
@@ -607,7 +607,7 @@ export default function EditSchedule() {
     <PageHead
       crumb={['Schedule', 'Edit Schedule']}
       title="Edit schedule"
-      subtitle="Drag a block to move it, or pull its edges to change how long it runs."
+      subtitle="Drag a study task to move it, or pull its edges to change how long it runs."
       actions={
         <>
           <button
@@ -615,7 +615,7 @@ export default function EditSchedule() {
             className="btn"
             onClick={() => void doUndo()}
             aria-disabled={undo.length === 0 || busy !== null}
-            title={undo.length ? 'Undo your last move or rename' : 'Nothing to undo yet. Removed blocks cannot be restored.'}
+            title={undo.length ? 'Undo your last move or rename' : 'Nothing to undo yet. Removed study tasks cannot be restored.'}
           >
             Undo
           </button>
@@ -695,8 +695,8 @@ export default function EditSchedule() {
             <h2>Nothing to edit yet</h2>
             <p>
               {!prefs.saved
-                ? 'Set your study hours first. Then create a schedule and its study blocks show up here to edit.'
-                : 'There are no study blocks on your schedule this week. Create a schedule and the planner will place them.'}
+                ? 'Set your study hours first. Then create a schedule and its study tasks show up here to edit.'
+                : 'There are no study tasks on your schedule this week. Create a schedule and the planner will place them.'}
             </p>
             <div className="actions es-emptyactions">
               <Link className="btn" to="/planner/settings">Study Planner settings</Link>
@@ -770,7 +770,7 @@ export default function EditSchedule() {
             rangeStart={rangeStart}
             rangeEnd={rangeEnd}
             locked={busy !== null}
-            ariaLabel={selected ? 'Weekly schedule with one study block selected' : 'Weekly schedule'}
+            ariaLabel={selected ? 'Weekly schedule with one study task selected' : 'Weekly schedule'}
             onSelect={(key) => {
               if (key === selectedKey) return;
               setAlert(null);
@@ -779,7 +779,7 @@ export default function EditSchedule() {
             onCommit={onCalendarCommit}
           />
         </section>
-        <aside className="panel" aria-label="Selected study block">
+        <aside className="panel" aria-label="Selected study task">
           {alertBox}
           {selected && draft ? (
             <BlockPanel
@@ -803,8 +803,8 @@ export default function EditSchedule() {
             />
           ) : (
             <>
-              <div className="rowhead"><h2>Study block</h2></div>
-              <p className="hint">Select a study block on the calendar to change its time, title, status or notes.</p>
+              <div className="rowhead"><h2>Study task</h2></div>
+              <p className="hint">Select a study task on the calendar to change its time, title, status or notes.</p>
               {notice && <p className="hint" role="status">{notice}</p>}
               {errors.length > 0 && (
                 <div className="errtext" role="alert">{errors.map((e, i) => <div key={i}>{e}</div>)}</div>

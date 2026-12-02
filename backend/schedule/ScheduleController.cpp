@@ -145,7 +145,7 @@ Outcome<std::vector<StudyBlock>> ScheduleController::removeBlock(const std::stri
         return b.assignmentId == block.assignmentId && b.time == block.time;
     };
     if (std::count_if(blocks.begin(), blocks.end(), matches) != 1) {
-        return notFound("That block isn't on your schedule");
+        return notFound("That study task isn't on your schedule");
     }
     std::erase_if(blocks, matches);
     schedules_.replace(studentId, blocks);

@@ -13,8 +13,8 @@ import {
   priorityLabel,
   STATUS_OPTIONS,
   toLocalInputs,
-  TYPE_OPTIONS,
   typeLabel,
+  typeOptionsFor,
 } from '../view/shared';
 
 type Field = 'title' | 'course' | 'due' | 'est' | 'priority' | 'notes' | 'general';
@@ -36,7 +36,7 @@ const blank: FormState = { title: '', courseId: '', type: 'assignment', date: ''
 function fieldFor(msg: string): Field {
   if (/title/i.test(msg)) return 'title';
   if (/due|date/i.test(msg)) return 'due';
-  if (/estimat|minutes/i.test(msg)) return 'est';
+  if (/estimat|minute|study time/i.test(msg)) return 'est';
   if (/course/i.test(msg)) return 'course';
   if (/priority/i.test(msg)) return 'priority';
   if (/notes/i.test(msg)) return 'notes';
@@ -50,7 +50,7 @@ interface Props {
   onChanged(): Promise<void> | void;
 }
 
-/** Add / edit / delete tasks. Due date and time are entered in local time and sent as UTC. */
+/** Add / edit / delete deadlines. Due date and time are entered in local time and sent as UTC. */
 export const TasksPanel = forwardRef<HTMLInputElement, Props>(function TasksPanel({ tasks, courses, offset, onChanged }, titleRef) {
   const [form, setForm] = useState<FormState>(blank);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -91,10 +91,10 @@ export const TasksPanel = forwardRef<HTMLInputElement, Props>(function TasksPane
     e.preventDefault();
     setSaved(null);
     const errs: Partial<Record<Field, string>> = {};
-    if (!form.title.trim()) errs.title = 'Give the task a title.';
+    if (!form.title.trim()) errs.title = 'Give the deadline a title.';
     const dueAt = fromLocalInputs(form.date, form.time || '23:59', offset);
     if (!dueAt) errs.due = 'Pick a due date and time.';
-    if (!/^-?\d+(\.\d+)?$/.test(form.est.trim())) errs.est = 'Enter the estimate in minutes, like 90.';
+    if (!/^-?\d+(\.\d+)?$/.test(form.est.trim())) errs.est = 'Enter the study time in minutes, like 90.';
     setErrors(errs);
     if (Object.keys(errs).length || !dueAt) return;
 
@@ -111,7 +111,7 @@ export const TasksPanel = forwardRef<HTMLInputElement, Props>(function TasksPane
     try {
       if (editingId) await api.updateTask(editingId, body);
       else await api.createTask(body);
-      setSaved(editingId ? `Saved "${body.title}".` : `Added "${body.title}". Cramberry will re-plan your week.`);
+      setSaved(editingId ? `Saved "${body.title}".` : `Added "${body.title}". Cramberry will re-plan your study tasks.`);
       reset();
       await onChanged();
     } catch (err) {
@@ -139,9 +139,9 @@ export const TasksPanel = forwardRef<HTMLInputElement, Props>(function TasksPane
     errors[f] ? <p id={id} className="errtext" role="alert">{errors[f]}</p> : null;
 
   return (
-    <section className="panel" aria-label="Tasks">
+    <section className="panel" aria-label="Deadlines">
       <div className="rowhead">
-        <h2>{editingId ? 'Edit task' : 'Add a task'}</h2>
+        <h2>{editingId ? 'Edit deadline' : 'Add a deadline'}</h2>
       </div>
       <form className="cs-task-form" onSubmit={(e) => void submit(e)} noValidate>
         <div className="field">
@@ -171,7 +171,7 @@ export const TasksPanel = forwardRef<HTMLInputElement, Props>(function TasksPane
           </div>
           <div className="field">
             <label>Type</label>
-            <Seg label="Type" options={TYPE_OPTIONS} value={form.type} onChange={(v) => set('type', v)} />
+            <Seg label="Type" options={typeOptionsFor(form.type)} value={form.type} onChange={(v) => set('type', v)} />
           </div>
         </div>
         <div className="pair">
@@ -198,7 +198,7 @@ export const TasksPanel = forwardRef<HTMLInputElement, Props>(function TasksPane
             {err('due', 'cs-e-due')}
           </div>
           <div className="field">
-            <label htmlFor="cs-t-est">Estimated time (minutes)</label>
+            <label htmlFor="cs-t-est">Study time needed (minutes)</label>
             <input
               id="cs-t-est"
               inputMode="numeric"
@@ -230,18 +230,18 @@ export const TasksPanel = forwardRef<HTMLInputElement, Props>(function TasksPane
           <span className="actions">
             {editingId && <button type="button" className="btn" onClick={reset}>Cancel</button>}
             <button type="submit" className="btn primary" disabled={saving}>
-              {saving ? 'Saving…' : editingId ? 'Save changes' : 'Add task'}
+              {saving ? 'Saving…' : editingId ? 'Save changes' : 'Add deadline'}
             </button>
           </span>
         </div>
       </form>
 
       <div className="rowhead cs-list-head">
-        <h2>Your tasks</h2>
+        <h2>Your deadlines</h2>
         <span className="req">{tasks.length} total</span>
       </div>
       {tasks.length === 0 ? (
-        <p className="hint">No tasks yet. Add one above, or pull them from a syllabus.</p>
+        <p className="hint">No deadlines yet. Add one above, or pull them from a syllabus.</p>
       ) : (
         <ul className="list cs-tasks">
           {tasks.map((t) => (
@@ -253,7 +253,7 @@ export const TasksPanel = forwardRef<HTMLInputElement, Props>(function TasksPane
                     t.courseId ? courseLabel(cmap.get(t.courseId)) : '',
                     typeLabel(t.type),
                     `due ${formatDue(t.dueAt, offset)}`,
-                    formatDuration(t.estimatedMinutes),
+                    `${formatDuration(t.estimatedMinutes)} of study`,
                     `${priorityLabel(t.priority)} priority`,
                     STATUS_OPTIONS.find((o) => o.value === t.status)?.label,
                   ]
@@ -265,7 +265,7 @@ export const TasksPanel = forwardRef<HTMLInputElement, Props>(function TasksPane
               </span>
               {confirmDelete === t.id ? (
                 <span className="cs-row-actions">
-                  <span className="cs-confirm">Delete?</span>
+                  <span className="cs-confirm">Delete deadline?</span>
                   <button type="button" className="linkish" onClick={() => void remove(t)}>Yes, delete</button>
                   <button type="button" className="linkish" onClick={() => setConfirmDelete(null)}>Keep</button>
                 </span>

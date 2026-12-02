@@ -14,14 +14,14 @@ export function formatDue(dueAt: string, utcOffsetMinutes: number): string {
 
 /** Why this block exists, using only what the task really says. */
 export function whyText(task: Task | undefined, utcOffsetMinutes: number): string {
-  if (!task) return "This block's task is no longer on your task list.";
+  if (!task) return "The deadline for this study task is no longer on your list.";
   const due = formatDue(task.dueAt, utcOffsetMinutes);
   const lead = task.status === 'COMPLETED'
     ? `Marked completed. It was due ${due}.`
     : task.overdue
       ? `Overdue: it was due ${due}.`
       : `${task.type === 'exam' ? 'Exam due' : 'Due'} ${due}.`;
-  return `${lead} You estimated ${task.estimatedMinutes} minutes for this task.`;
+  return `${lead} You said this deadline needs ${task.estimatedMinutes} minutes of study.`;
 }
 
 /** Labels the Settings page keeps for personal-time ranges ("Gym"); there is no backend field. */

@@ -61,7 +61,7 @@ Outcome<GeneratedPlan> AgentController::generate(const std::string& studentId,
     const PlanningWeek week = planningWeek(now, student->utcOffsetMinutes);
     const auto assignments = plannerAssignments(tasks_.listTasks(studentId, {}), week, now);
     if (assignments.empty()) {
-        return Error{ErrorCode::Unprocessable, "You have no unfinished tasks due in the next 7 days", {}};
+        return Error{ErrorCode::Unprocessable, "You have no unfinished deadlines in the next 7 days", {}};
     }
     // Only the hours still ahead this week, so neither the AI nor the local planner
     // schedules study time that has already passed.
@@ -95,8 +95,8 @@ Outcome<GeneratedPlan> AgentController::generate(const std::string& studentId,
     warnings.insert(warnings.end(), planner.shortfalls().begin(), planner.shortfalls().end());
     if (!plan) {
         return Error{ErrorCode::Unprocessable,
-                     "Couldn't fit your tasks into your study hours. Try adding study hours, "
-                     "raising the daily maximum or shortening estimates.",
+                     "Couldn't fit the study time your deadlines need into your study hours. Try adding study hours, "
+                     "raising the daily maximum or lowering the study time a deadline needs.",
                      warnings};
     }
     plan->warnings = std::move(warnings);
@@ -183,8 +183,8 @@ void BackgroundRegenerator::run(const std::string& studentId) {
             try {
                 if (const auto removed = agent_.removeBlocksOnClassTime(studentId)) {
                     outcome.details.push_back("Removed " + std::to_string(removed) +
-                                              (removed == 1 ? " study block that now overlaps"
-                                                            : " study blocks that now overlap") +
+                                              (removed == 1 ? " study task that now overlaps"
+                                                            : " study tasks that now overlap") +
                                               " class time.");
                 }
             } catch (const std::exception& e) {

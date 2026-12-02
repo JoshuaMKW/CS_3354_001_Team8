@@ -265,7 +265,7 @@ protected:
 TEST_F(AgentTest, NeedsPreferencesAndTasks) {
     EXPECT_EQ(agent.generate(alice, std::nullopt, kNow).error().code, ErrorCode::Unprocessable);
     ASSERT_TRUE(settings.save(alice, weekdayEvenings()));
-    EXPECT_THAT(agent.generate(alice, std::nullopt, kNow).error().message, HasSubstr("no unfinished tasks"));
+    EXPECT_THAT(agent.generate(alice, std::nullopt, kNow).error().message, HasSubstr("no unfinished deadlines"));
 }
 
 TEST_F(AgentTest, SavesAValidGeminiSchedule) {
@@ -444,7 +444,7 @@ TEST_F(ScheduleTest, RemoveBlockIs404WhenNothingMatches) {
         const auto removed = controller.removeBlock(alice, ref);
         ASSERT_FALSE(removed.ok());
         EXPECT_EQ(removed.error().code, ErrorCode::NotFound);
-        EXPECT_EQ(removed.error().message, "That block isn't on your schedule");
+        EXPECT_EQ(removed.error().message, "That study task isn't on your schedule");
     }
     EXPECT_EQ(schedules.getActiveStudyItems(alice), std::vector<StudyBlock>{block});
 }

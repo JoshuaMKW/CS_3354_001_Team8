@@ -53,7 +53,7 @@ export function checkPlacement(ctx: RuleContext, moving: Block, cand: Slot): str
   const problems: string[] = [];
   const len = cand.end - cand.start;
   const where = `${cand.day} ${formatRange24(cand.start, cand.end)}`;
-  if (len <= 0) return ['That block has no length'];
+  if (len <= 0) return ['That study task has no length'];
 
   const others = ctx.blocks.filter((b) => !sameBlock(b, moving) && b.day === cand.day).map((b) => ({ b, s: slotOf(b) }));
 

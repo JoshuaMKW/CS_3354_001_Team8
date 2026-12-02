@@ -39,7 +39,7 @@ std::optional<std::string> TaskController::validate(const Task& task) {
     if (task.notes.size() > 4000) return "Notes must be 4000 characters or fewer";
     if (task.dueAt <= 0) return "Enter a due date";
     if (task.estimatedMinutes < 1 || task.estimatedMinutes > kMaxEstimateMinutes) {
-        return "Estimated time must be between 1 minute and 7 days";
+        return "Study time needed must be between 1 minute and 7 days";
     }
     if (task.priority < 1 || task.priority > 3) return "Priority must be 1 (high), 2 (medium) or 3 (low)";
     return std::nullopt;
@@ -102,7 +102,7 @@ std::vector<Task> TaskController::listTasks(const std::string& studentId, const 
 
 Outcome<Task> TaskController::getTask(const std::string& studentId, const std::string& id) const {
     auto task = tasks_.findTask(studentId, id);
-    if (!task) return notFound("Task not found");
+    if (!task) return notFound("Deadline not found");
     return *task;
 }
 
@@ -119,7 +119,7 @@ Outcome<Task> TaskController::createTask(const std::string& studentId, Task draf
 
 Outcome<Task> TaskController::updateTask(const std::string& studentId, Task edited, Timestamp now) {
     const auto existing = tasks_.findTask(studentId, edited.id);
-    if (!existing) return notFound("Task not found");
+    if (!existing) return notFound("Deadline not found");
     edited.studentId = studentId;
     edited.createdAt = existing->createdAt;
     syncCompletion(edited, existing->completedAt, now);
@@ -132,7 +132,7 @@ Outcome<Task> TaskController::updateTask(const std::string& studentId, Task edit
 Outcome<Task> TaskController::setStatus(const std::string& studentId, const std::string& id,
                                         TaskStatus status, Timestamp now) {
     auto task = tasks_.findTask(studentId, id);
-    if (!task) return notFound("Task not found");
+    if (!task) return notFound("Deadline not found");
     const auto previous = task->completedAt;
     task->status = status;
     syncCompletion(*task, previous, now);
@@ -141,7 +141,7 @@ Outcome<Task> TaskController::setStatus(const std::string& studentId, const std:
 }
 
 Outcome<Done> TaskController::deleteTask(const std::string& studentId, const std::string& id) {
-    if (!tasks_.deleteTask(studentId, id)) return notFound("Task not found");
+    if (!tasks_.deleteTask(studentId, id)) return notFound("Deadline not found");
     return Done{};
 }
 

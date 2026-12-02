@@ -200,14 +200,14 @@ export default function Home() {
                 )}
               </section>
 
-              <section className="panel" aria-label="Upcoming tasks">
+              <section className="panel" aria-label="Upcoming deadlines">
                 <div className="rowhead">
                   <h2>Coming up</h2>
                 </div>
-                <p className="hint">Unfinished tasks due in the next 14 days, most important first.</p>
+                <p className="hint">Unfinished deadlines in the next 14 days, most important first.</p>
                 {dash.upcoming.length === 0 ? (
                   <p className="hm-empty">
-                    Nothing due in the next two weeks. <Link to="/schedule/create">Add a task</Link>.
+                    Nothing due in the next two weeks. <Link to="/schedule/create">Add a deadline</Link>.
                   </p>
                 ) : (
                   <ul className="list hm-tasks">
@@ -234,7 +234,7 @@ export default function Home() {
               </section>
 
               {dash.overdue.length > 0 && (
-                <section className="panel" aria-label="Overdue tasks">
+                <section className="panel" aria-label="Overdue deadlines">
                   <div className="rowhead">
                     <h2>Overdue</h2>
                     <span className="req">{dash.overdue.length} past due</span>
@@ -265,9 +265,9 @@ export default function Home() {
             </div>
 
             <div className="stack">
-              <section className="panel" aria-label="Task counts">
+              <section className="panel" aria-label="Deadline counts">
                 <div className="rowhead">
-                  <h2>Your tasks</h2>
+                  <h2>Your deadlines</h2>
                   <span className="req">this week</span>
                 </div>
                 <div className="hm-counts">
@@ -305,7 +305,7 @@ export default function Home() {
                 <h2>Quick actions</h2>
                 <ul className="list">
                   <li>See the whole week <Link to="/schedule">View schedule</Link></li>
-                  <li>Add courses and tasks <Link to="/schedule/create">Create schedule</Link></li>
+                  <li>Add courses and deadlines <Link to="/schedule/create">Create schedule</Link></li>
                   <li>Pull deadlines from a syllabus <Link to="/schedule/create/upload">Upload syllabus</Link></li>
                   <li>Change study hours <Link to="/planner/settings">Study settings</Link></li>
                 </ul>

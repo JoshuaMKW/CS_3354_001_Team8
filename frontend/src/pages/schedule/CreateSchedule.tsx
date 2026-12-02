@@ -69,19 +69,19 @@ export default function CreateSchedule() {
   const plannedMinutes = planned.reduce((s, b) => s + toMinutes(b.end) - toMinutes(b.start), 0);
   const plannedDays = DAYS.filter((d) => planned.some((b) => b.day === d));
   const needsSettings = failure && /preferences|study hours/i.test(failure.message);
-  const needsTasks = failure && /no unfinished tasks|couldn't fit/i.test(failure.message);
+  const needsTasks = failure && /no unfinished deadlines|couldn't fit/i.test(failure.message);
 
   return (
     <Layout>
       <PageHead
         crumb={['Schedule', 'Create Schedule']}
         title="Create schedule"
-        subtitle="Add your courses and tasks yourself, then let Cramberry plan the week around them."
+        subtitle="Add your courses and deadlines yourself, then let Cramberry plan study tasks for them."
         actions={<Link className="btn vs-a" to="/schedule">View schedule</Link>}
       />
       {loadError && (
         <div className="alert" role="alert">
-          Couldn't load your courses and tasks: {loadError}
+          Couldn't load your courses and deadlines: {loadError}
           <div className="actions">
             <button type="button" className="btn small" onClick={() => void load()}>Try again</button>
           </div>
@@ -101,11 +101,11 @@ export default function CreateSchedule() {
               <h2>Let Cramberry plan it</h2>
             </div>
             <p className="cs-copy">
-              Plans every unfinished task due in the next 7 days into the study hours you have left this week.
-              It replaces this week's blocks.
+              Plans study tasks for every unfinished deadline in the next 7 days, in the study hours you have left this week.
+              It replaces this week's study tasks.
             </p>
             <p className="hint">
-              {open} unfinished {open === 1 ? 'task' : 'tasks'}. This takes a few seconds.
+              {open} unfinished {open === 1 ? 'deadline' : 'deadlines'}. This takes a few seconds.
             </p>
             <button
               type="button"
@@ -121,7 +121,7 @@ export default function CreateSchedule() {
               <div className="cs-result" role="status">
                 <p className="cs-engine">Planned by {engineLabel(result.engine)}</p>
                 <p>
-                  {planned.length} study {planned.length === 1 ? 'block' : 'blocks'}, {formatDuration(plannedMinutes)}
+                  {planned.length} study {planned.length === 1 ? 'task' : 'tasks'}, {formatDuration(plannedMinutes)} of study
                   {plannedDays.length ? ` across ${plannedDays.join(', ')}` : ''}.
                 </p>
                 {result.warnings.length > 0 && (
@@ -152,7 +152,7 @@ export default function CreateSchedule() {
                   {needsSettings && <Link className="btn small vs-a" to="/planner/settings">Fix study settings</Link>}
                   {needsTasks && (
                     <button type="button" className="btn small" onClick={() => titleRef.current?.focus()}>
-                      Add or change tasks
+                      Add or change deadlines
                     </button>
                   )}
                   {failure.status !== 422 && (

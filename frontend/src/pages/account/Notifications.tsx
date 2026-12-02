@@ -152,7 +152,7 @@ export default function Notifications() {
             <div className="rowhead">
               <h2>Overview</h2>
             </div>
-            <Toggle on={settings.deadlineReminders} onChange={(v) => patch({ deadlineReminders: v })} hint="A reminder before each unfinished task is due.">
+            <Toggle on={settings.deadlineReminders} onChange={(v) => patch({ deadlineReminders: v })} hint="A reminder before each unfinished deadline.">
               Deadline Reminders
             </Toggle>
             <div className="field ac-indent ac-narrow">

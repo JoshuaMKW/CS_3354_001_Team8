@@ -20,7 +20,7 @@ NKEditResult NKScheduleEditor::previewMove(const std::vector<StudyBlock>& propos
     const auto matches = std::count_if(changed.begin(), changed.end(), [&](const StudyBlock& b) {
         return b.assignmentId == request.assignmentId && b.time == request.originalTime;
     });
-    if (matches != 1) return {false, {}, {"Could not uniquely locate the original study block"}};
+    if (matches != 1) return {false, {}, {"Could not uniquely locate the original study task"}};
 
     for (auto& b : changed) {
         if (b.assignmentId == request.assignmentId && b.time == request.originalTime) {

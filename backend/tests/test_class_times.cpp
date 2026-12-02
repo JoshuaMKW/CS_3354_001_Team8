@@ -408,7 +408,7 @@ TEST_F(ClassTimePlanning, ReplanThatCannotPlanStillClearsClassTime) {
     queue.stop();
 
     EXPECT_EQ(status.state, ReplanStatus::State::Skipped);
-    EXPECT_THAT(status.details, Contains("Removed 1 study block that now overlaps class time."));
+    EXPECT_THAT(status.details, Contains("Removed 1 study task that now overlaps class time."));
     EXPECT_THAT(schedules.getActiveStudyItems(alice), ElementsAre(StudyBlock{"Lab", "t2", tuesday}));
 }
 

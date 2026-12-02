@@ -97,9 +97,9 @@ check('bullet and table rows', () => {
 
 check('guessType', () => {
   assert.equal(guessType('Read chapter 4 before quiz'), 'exam');
-  assert.equal(guessType('Read chapter 4'), 'study');
+  assert.equal(guessType('Read chapter 4'), 'other');
   assert.equal(guessType('Bring a calculator'), 'other');
-  assert.equal(guessType('Review session for project'), 'study');
+  assert.equal(guessType('Review session for project'), 'assignment');
 });
 
 check('a number before a month is an item number, not the day', () => {

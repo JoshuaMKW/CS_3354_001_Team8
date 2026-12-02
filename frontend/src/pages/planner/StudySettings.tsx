@@ -210,7 +210,7 @@ export default function StudySettings() {
               </button>
             ))}
           </div>
-          <p className="ss-class-legend"><i aria-hidden="true" />Hatched cells are class times. Cramberry never plans study blocks over them. Change them under Courses on Create Schedule.</p>
+          <p className="ss-class-legend"><i aria-hidden="true" />Hatched cells are class times. Cramberry never plans study tasks over them. Change them under Courses on Create Schedule.</p>
           <AvailabilityGrid plan={plan} classes={classes} tool={tool} onPaint={(day, hour, t) => updatePlan((p) => ({ ...p, [day]: paintHour(p[day], hour, t) }))} />
           <p className="total">{totalText} Cramberry never schedules over personal time.</p>
           <Check
@@ -336,7 +336,7 @@ export default function StudySettings() {
 
       {status?.kind === 'conflict' && (
         <div className="alert ss-conflict" role="alert">
-          <strong>Nothing was saved.</strong> This personal time overlaps study blocks already on your schedule:
+          <strong>Nothing was saved.</strong> This personal time overlaps study tasks already on your schedule:
           <ul className="ss-conflicts">
             {status.conflicts.map((c, i) => (
               <li key={`${c.assignmentId}-${c.day}-${c.start}-${i}`}>
@@ -346,7 +346,7 @@ export default function StudySettings() {
           </ul>
           {status.conflicts.length === 0 && <p>{status.message}</p>}
           <p>
-            Move or remove those blocks on <Link className="linkish-a" to="/schedule/edit">Edit Schedule</Link>, or pick a
+            Move or remove those study tasks on <Link className="linkish-a" to="/schedule/edit">Edit Schedule</Link>, or pick a
             different time.
           </p>
         </div>
