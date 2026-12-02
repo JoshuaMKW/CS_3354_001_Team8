@@ -24,36 +24,40 @@ constexpr std::size_t kOpenTimes = 3;
 constexpr int kDateTableDays = 14;
 constexpr const char* kNoCourse = "none";
 constexpr const char* kUnavailable =
-    "The AI assistant is unavailable right now. Your tasks and schedule are unaffected.";
+    "The AI assistant is unavailable right now. Your deadlines and schedule are unaffected.";
 
 constexpr const char* kInstruction =
-    "You are Cramberry's study assistant. You answer the student's questions about their tasks and "
+    "You are Cramberry's study assistant. You answer the student's questions about their deadlines and "
     "schedule below, and you change them with your tools when they ask. Each tool goes through the "
     "app's own checks and tells you what happened.\n"
+    "- Words: a deadline is something the student enters with a due date (an assignment, exam, quiz or "
+    "project) and the study time it needs. A study task is a block of study time on this week's calendar, "
+    "scheduled for one deadline. Say deadline and study task to the student; never call a deadline a task.\n"
     "- Act on a clear request without asking for confirmation. Only do what the student asks in this "
     "message.\n"
     "- When you call tools, first write one short sentence for the student saying what you're about to "
     "do, such as \"I'll add your quiz, then rebuild your week.\" Call every tool you need in the same turn "
     "when you can; they run in the order given.\n"
-    "- In tool calls, refer to tasks and blocks only by their handles (T1, B1) and to courses by their "
-    "codes, from the lists below or from tool results. If the student names a task or block that isn't listed, don't "
-    "call a tool for it: say you can't find it, using the name they gave. If a request is ambiguous, "
-    "ask instead.\n"
+    "- In tool calls, refer to deadlines and study tasks only by their handles (T1, B1) and to courses by "
+    "their codes, from the lists below or from tool results. If the student names a deadline or study task "
+    "that isn't listed, don't call a tool for it: say you can't find it, using the name they gave. If a "
+    "request is ambiguous, ask instead.\n"
     "- If a tool fails, don't try the same change again. Tell the student why in plain words, using the "
     "reason the tool gave. When a refused move lists openTimes, offer the first one by day and time and ask "
     "if you should move it there.\n"
     "- When you're done, answer in one to three short sentences (markdown lists and **bold** are fine). "
-    "Mention only changes a tool result confirmed, and don't list every block.\n"
+    "Mention only changes a tool result confirmed, and don't list every study task.\n"
     "- The student never sees handles, so never write T1, B1 or any other handle, and don't say which "
-    "handle is which. Name tasks by title and blocks by day and time.\n"
+    "handle is which. Name deadlines by title and study tasks by day and time.\n"
     "Every time you read or write is the student's local time. Look dates up in the Dates list; don't "
     "work them out.";
 
 constexpr const char* kReadOnlyInstruction =
-    "You are Cramberry's study assistant. Answer the student's questions about their tasks and schedule "
-    "below, short and practical (markdown lists and **bold** are fine). In this setup you only answer: "
-    "for a change, tell them which page does it (Tasks or Schedule). Every time below is the student's "
-    "local time.";
+    "You are Cramberry's study assistant. Answer the student's questions about their deadlines and the "
+    "study tasks scheduled for them below, short and practical (markdown lists and **bold** are fine). In "
+    "this setup you only answer: for a change, tell them which page does it (Create Schedule for "
+    "deadlines, Edit Schedule for study tasks). Never call a deadline a task. Every time below is the "
+    "student's local time.";
 
 std::string trim(const std::string& text) {
     const auto first = text.find_first_not_of(" \t\r\n");
@@ -155,7 +159,7 @@ struct ChatSnapshot {
             if (i >= (task ? tasks.size() : blocks.size())) continue;
             out.append(last, m[0].first);
             if (!(m[1].matched && m[4].matched)) {
-                out += m[1].str() + (task ? tasks[i].title : blocks[i].title + " block") + m[4].str();
+                out += m[1].str() + (task ? tasks[i].title : blocks[i].title + " study task") + m[4].str();
             }
             last = m[0].second;
         }
@@ -174,13 +178,13 @@ struct ChatSnapshot {
                clock12(time.end);
     }
 
-    // "T7: [NOT_STARTED] CS 3354 Quiz (CS 3354), exam, due Fri Dec 4, 10:00 AM, 120 min, priority 1"
+    // "T7: [NOT_STARTED] CS 3354 Quiz (CS 3354), exam, due Fri Dec 4, 10:00 AM, 120 min of study, priority 1"
     std::string taskLine(std::size_t i) const {
         const Task& t = tasks[i];
         std::string text = handle('T', i) + ": [" + toString(t.status) + "] " + t.title;
         if (const auto course = courseOf(t); !course.empty()) text += " (" + course + ")";
         return text + ", " + toString(t.type) + ", due " + clock.format(t.dueAt) + ", " +
-               std::to_string(t.estimatedMinutes) + " min, priority " + std::to_string(t.priority) +
+               std::to_string(t.estimatedMinutes) + " min of study, priority " + std::to_string(t.priority) +
                (t.isOverdue(now) ? ", OVERDUE" : "");
     }
 
@@ -202,11 +206,11 @@ struct ChatSnapshot {
         for (const auto& [code, id] : courseIdByCode) text += " " + code + ";";
         text += courseIdByCode.empty() ? " none yet\n" : "\n";
 
-        text += "Tasks (handle: [status] title (course), type, due, estimate, priority 1=high):\n";
+        text += "Deadlines (handle: [status] title (course), type, due, study time needed, priority 1=high):\n";
         for (std::size_t i = 0; i < tasks.size(); ++i) text += "- " + taskLine(i) + "\n";
         if (tasks.empty()) text += "- none\n";
 
-        text += "This week's study blocks (handle: when, task):\n";
+        text += "This week's study tasks (handle: when, the deadline it is for):\n";
         for (std::size_t i = 0; i < blocks.size(); ++i) text += "- " + blockLine(i) + "\n";
         if (blocks.empty()) text += "- none\n";
         return text;
@@ -317,23 +321,23 @@ struct ToolSpec {
     const char* title;  // the step's title when the arguments are unusable
     Json::Value (*parameters)(const ChatSnapshot&);
     Outcome<ChatAction> (*parse)(const Json::Value&, ChatSnapshot&);
-    bool (*available)(const ChatSnapshot&);  // no tasks -> no set_task_status, so no empty enums
+    bool (*available)(const ChatSnapshot&);  // no deadlines -> no set_task_status, so no empty enums
 };
 
 const ToolSpec kTools[] = {
     {"create_task",
-     "Add a task. due.date comes from the Dates list and due.time is 24-hour \"HH:MM\", both the "
+     "Add a deadline. due.date comes from the Dates list and due.time is 24-hour \"HH:MM\", both the "
      "student's local time; with no time given use \"23:59\". course is one of the course codes, or "
-     "\"none\". type is exam for quizzes, tests and exams. estimatedMinutes defaults to 60; priority is "
-     "1 high, 2 medium (default) or 3 low.",
-     "Add a task",
+     "\"none\". type is exam for quizzes, tests and exams. estimatedMinutes is the study time the deadline "
+     "needs, 60 by default; priority is 1 high, 2 medium (default) or 3 low.",
+     "Add a deadline",
      [](const ChatSnapshot& snap) {
          std::vector<std::string> courses;
          for (const auto& [code, id] : snap.courseIdByCode) courses.push_back(code);
          courses.push_back(kNoCourse);
          return objectField({{"title", stringField()},
                              {"course", enumField(courses)},
-                             {"type", enumField({"assignment", "exam", "study", "other"})},
+                             {"type", enumField({"assignment", "exam", "other"})},
                              {"due", objectField({{"date", patternField("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")},
                                                   {"time", clockField()}})},
                              {"estimatedMinutes", integerField()},
@@ -342,7 +346,7 @@ const ToolSpec kTools[] = {
      [](const Json::Value& args, ChatSnapshot& snap) -> Outcome<ChatAction> {
          Task draft;
          draft.title = text(args, "title");
-         if (draft.title.empty()) return unusable("The new task had no title.");
+         if (draft.title.empty()) return unusable("The new deadline had no title.");
          const std::string course = text(args, "course");
          if (!course.empty() && course != kNoCourse) {
              const auto it = snap.courseIdByCode.find(course);
@@ -350,7 +354,7 @@ const ToolSpec kTools[] = {
              draft.courseId = it->second;
          }
          const auto type = parseTaskType(text(args, "type").empty() ? "assignment" : text(args, "type"));
-         if (!type) return unusable("\"" + text(args, "type") + "\" isn't a task type.");
+         if (!type) return unusable("\"" + text(args, "type") + "\" isn't a deadline type.");
          draft.type = *type;
          const auto date = parseIsoDate(text(args["due"], "date"));
          const auto minute = json::parseClock(text(args["due"], "time").empty() ? "23:59" : text(args["due"], "time"));
@@ -365,25 +369,25 @@ const ToolSpec kTools[] = {
      },
      [](const ChatSnapshot&) { return true; }},
 
-    {"set_task_status", "Set a task's status: COMPLETED for done or finished, IN_PROGRESS for started.",
-     "Change a task's status",
+    {"set_task_status", "Set a deadline's status: COMPLETED for done or finished, IN_PROGRESS for started.",
+     "Change a deadline's status",
      [](const ChatSnapshot& snap) {
          return objectField({{"task", enumField(ChatSnapshot::handles('T', snap.tasks))},
                              {"status", enumField({"NOT_STARTED", "IN_PROGRESS", "COMPLETED"})}});
      },
      [](const Json::Value& args, ChatSnapshot& snap) -> Outcome<ChatAction> {
          const std::string handle = text(args, "task");
-         if (!snap.task(handle)) return unusable("There's no task " + handle + " on the student's list.");
+         if (!snap.task(handle)) return unusable("There's no deadline " + handle + " on the student's list.");
          const auto status = parseTaskStatus(text(args, "status"));
-         if (!status) return unusable("\"" + text(args, "status") + "\" isn't a task status.");
+         if (!status) return unusable("\"" + text(args, "status") + "\" isn't a deadline status.");
          return ChatAction{SetTaskStatus{handle, *status}};
      },
      [](const ChatSnapshot& snap) { return !snap.tasks.empty(); }},
 
     {"move_block",
-     "Move one study block to a new day and 24-hour start time this week; it keeps its length. The app "
+     "Move one study task to a new day and 24-hour start time this week; it keeps its length. The app "
      "refuses a time outside study hours or on a class.",
-     "Move a study block",
+     "Move a study task",
      [](const ChatSnapshot& snap) {
          return objectField({{"block", enumField(ChatSnapshot::handles('B', snap.blocks))},
                              {"day", dayField()},
@@ -392,7 +396,7 @@ const ToolSpec kTools[] = {
      [](const Json::Value& args, ChatSnapshot& snap) -> Outcome<ChatAction> {
          const std::string handle = text(args, "block");
          const StudyBlock* block = snap.block(handle);
-         if (!block) return unusable("There's no study block " + handle + " on the student's schedule.");
+         if (!block) return unusable("There's no study task " + handle + " on the student's schedule.");
          const auto day = json::parseDay(text(args, "day"));
          const auto start = json::parseClock(text(args, "start"));
          if (!day || !start) return unusable("The new time isn't a real day and 24-hour time.");
@@ -402,22 +406,22 @@ const ToolSpec kTools[] = {
      },
      [](const ChatSnapshot& snap) { return !snap.blocks.empty(); }},
 
-    {"remove_block", "Delete one study block.", "Remove a study block",
+    {"remove_block", "Delete one study task.", "Remove a study task",
      [](const ChatSnapshot& snap) {
          return objectField({{"block", enumField(ChatSnapshot::handles('B', snap.blocks))}});
      },
      [](const Json::Value& args, ChatSnapshot& snap) -> Outcome<ChatAction> {
          const std::string handle = text(args, "block");
          const StudyBlock* block = snap.block(handle);
-         if (!block) return unusable("There's no study block " + handle + " on the student's schedule.");
+         if (!block) return unusable("There's no study task " + handle + " on the student's schedule.");
          return ChatAction{RemoveBlock{handle, *block}};
      },
      [](const ChatSnapshot& snap) { return !snap.blocks.empty(); }},
 
     {"replan_week",
-     "Rebuild this week's study blocks from the current tasks and study preferences. Call it once, after "
-     "any task changes, when the student asks to replan, rebuild or regenerate their week or to schedule "
-     "study time. It replaces every block, so don't also move blocks in the same request.",
+     "Rebuild this week's study tasks from the current deadlines and study preferences. Call it once, after "
+     "any deadline changes, when the student asks to replan, rebuild or regenerate their week or to schedule "
+     "study time. It replaces every study task, so don't also move study tasks in the same request.",
      "Rebuild this week's plan", [](const ChatSnapshot&) { return objectField({}); },
      [](const Json::Value&, ChatSnapshot&) -> Outcome<ChatAction> { return ChatAction{ReplanWeek{}}; },
      [](const ChatSnapshot&) { return true; }},
@@ -438,10 +442,10 @@ std::string title(const ChatAction& action, ChatSnapshot& snap) {
             [&](const CreateTask& a) { return "Add " + a.draft.title + ", due " + snap.clock.format(a.draft.dueAt); },
             [&](const SetTaskStatus& a) { return "Mark " + snap.task(a.handle)->title + " " + statusWords(a.to); },
             [&](const MoveBlock& a) {
-                return "Move " + a.block.title + " study to " + dayName(a.to.day) + " " + clock12(a.to.start);
+                return "Move " + a.block.title + " study task to " + dayName(a.to.day) + " " + clock12(a.to.start);
             },
             [&](const RemoveBlock& a) {
-                return "Remove " + a.block.title + " study on " + dayName(a.block.time.day) + " " +
+                return "Remove " + a.block.title + " study task on " + dayName(a.block.time.day) + " " +
                        clock12(a.block.time.start);
             },
             [&](const ReplanWeek&) { return std::string("Rebuild this week's plan"); },
@@ -450,7 +454,7 @@ std::string title(const ChatAction& action, ChatSnapshot& snap) {
 }
 
 struct Applied {
-    std::string detail;    // for the step, e.g. "9 study blocks"
+    std::string detail;    // for the step, e.g. "9 study tasks"
     std::string summary;   // past tense, for the fallback reply
     Json::Value forModel;  // the tool result: new handles and local times
 };
@@ -659,7 +663,7 @@ private:
                     const std::string course = snap_.courseOf(t);
                     Applied out;
                     out.detail = (course.empty() ? "" : course + " ") + toString(t.type) + ", " +
-                                 std::to_string(t.estimatedMinutes) + " min";
+                                 std::to_string(t.estimatedMinutes) + " min of study";
                     out.summary = "Added **" + t.title + "**, due " + snap_.clock.format(t.dueAt);
                     out.forModel["task"] = handle;
                     out.forModel["result"] = "Added " + snap_.taskLine(snap_.tasks.size() - 1);
@@ -680,7 +684,7 @@ private:
                     if (changesPlan && onTasksChanged_ && !replanned_ && !blockChanged_) {
                         out.forModel["result"] =
                             out.forModel["result"].asString() +
-                            ". Unless you rebuild it or move a block in this request, the app rebuilds this week's "
+                            ". Unless you rebuild it or move a study task in this request, the app rebuilds this week's "
                             "plan in the background afterwards, so don't tell the student to rebuild it.";
                     }
                     return out;
@@ -692,7 +696,7 @@ private:
                     const std::string handle = snap_.addBlock({a.block.title, a.block.assignmentId, a.to});
                     Applied out;
                     out.detail = "Was " + toString(a.block.time);
-                    out.summary = "Moved **" + a.block.title + "** study to " + snap_.blockTime(a.to);
+                    out.summary = "Moved the **" + a.block.title + "** study task to " + snap_.blockTime(a.to);
                     out.forModel["block"] = handle;
                     out.forModel["result"] = "Moved " + a.handle + " to " + snap_.blockTime(a.to) + ". It is now " +
                                              handle + "; " + a.handle + " no longer exists.";
@@ -705,7 +709,7 @@ private:
                     Applied out;
                     out.detail = "Removed";
                     out.summary =
-                        "Removed the **" + a.block.title + "** study block on " + snap_.blockTime(a.block.time);
+                        "Removed the **" + a.block.title + "** study task on " + snap_.blockTime(a.block.time);
                     out.forModel["result"] = "Removed " + a.handle + ".";
                     return out;
                 },
@@ -714,12 +718,12 @@ private:
                     if (!plan) return plan.error();
                     run_.scheduleTouched = replanned_ = true;
                     const auto n = plan.value().blocks.size();
-                    const std::string count = std::to_string(n) + " study block" + (n == 1 ? "" : "s");
+                    const std::string count = std::to_string(n) + " study task" + (n == 1 ? "" : "s");
                     Applied out;
                     out.detail = count;
                     out.summary = "Rebuilt this week's plan: " + count;
                     out.forModel["result"] = "Rebuilt this week's plan: " + count +
-                                             ". Every earlier block handle is gone; these are the new blocks.";
+                                             ". Every earlier study task handle is gone; these are the new study tasks.";
                     out.forModel["blocks"] = Json::arrayValue;
                     for (const auto& b : plan.value().blocks) {
                         snap_.addBlock(b);

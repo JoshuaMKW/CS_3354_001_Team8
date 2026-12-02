@@ -214,7 +214,7 @@ TEST_F(ChatTest, AddsATaskInTheStudentsLocalTimeThenAnswers) {
     EXPECT_EQ(run.steps[1].kind, ChatStep::Kind::Tool);
     EXPECT_EQ(run.steps[1].title, "Add CS 3354 Quiz, due Fri Nov 27, 10:00 AM");
     EXPECT_EQ(run.steps[1].state, State::Done);
-    EXPECT_EQ(run.steps[1].detail, "CS 3354 exam, 120 min");
+    EXPECT_EQ(run.steps[1].detail, "CS 3354 exam, 120 min of study");
     EXPECT_EQ(run.steps[2].title, "Thinking");
     EXPECT_EQ(run.status, ChatRun::Status::Done);
     EXPECT_EQ(run.reply, "Added your **CS 3354 Quiz** for Friday at 10:00 AM.");
@@ -252,7 +252,7 @@ TEST_F(ChatTest, HandlesTheModelLetsSlipAreKeptFromTheStudent) {
 
     const auto run = send("mark the essay done");
     EXPECT_EQ(run.steps[0].thought, "Marking Essay done.");
-    EXPECT_EQ(run.reply, "Marked Essay done. Essay block at 4:00 PM stays; T9 and B12 vitamins aren't yours.");
+    EXPECT_EQ(run.reply, "Marked Essay done. Essay study task at 4:00 PM stays; T9 and B12 vitamins aren't yours.");
 }
 
 // Not knowing, the model told the student "you may want to rebuild your week" after a run that
@@ -284,7 +284,7 @@ TEST_F(ChatTest, AMoveOntoClassTimeFailsAndTheModelsNextTurnEndsTheRun) {
     const auto run = send("move my essay block to Thursday 6pm");
     ASSERT_THAT(run.steps, SizeIs(3));
     const ChatStep& move = run.steps[1];
-    EXPECT_EQ(move.title, "Move Essay study to Thu 6:00 PM");
+    EXPECT_EQ(move.title, "Move Essay study task to Thu 6:00 PM");
     EXPECT_EQ(move.state, State::Failed);
     EXPECT_EQ(move.detail, "That change doesn't fit your study preferences");
     EXPECT_THAT(move.details, Contains(HasSubstr("CS 3354")));
@@ -403,12 +403,12 @@ TEST_F(ChatTest, AnUnknownHandleOrToolIsRejectedBeforeAnyControllerRuns) {
 
     const auto run = send("mark physics done");
     ASSERT_THAT(run.steps, SizeIs(5));
-    EXPECT_EQ(run.steps[1].title, "Change a task's status");
+    EXPECT_EQ(run.steps[1].title, "Change a deadline's status");
     EXPECT_EQ(run.steps[1].state, State::Failed);
-    EXPECT_EQ(run.steps[1].detail, "There's no task T9 on the student's list.");
+    EXPECT_EQ(run.steps[1].detail, "There's no deadline T9 on the student's list.");
     EXPECT_EQ(run.steps[3].title, "Use an unknown action (launch_rockets)");
     EXPECT_EQ(run.steps[3].state, State::Failed);
-    EXPECT_EQ(model.toolResults(1)[0].second["error"].asString(), "There's no task T9 on the student's list.");
+    EXPECT_EQ(model.toolResults(1)[0].second["error"].asString(), "There's no deadline T9 on the student's list.");
     EXPECT_EQ(statusOf(essay), TaskStatus::NotStarted);
     EXPECT_FALSE(run.tasksTouched || run.scheduleTouched);
     EXPECT_EQ(run.reply, "I can't find a task called Physics.");
@@ -477,7 +477,7 @@ TEST_F(ChatTest, TheModelFailingBeforeAnyWriteFailsTheRun) {
     model.failAt = 0;
     const auto run = send("mark the essay done");
     EXPECT_EQ(run.status, ChatRun::Status::Failed);
-    EXPECT_EQ(run.reply, "The AI assistant is unavailable right now. Your tasks and schedule are unaffected.");
+    EXPECT_EQ(run.reply, "The AI assistant is unavailable right now. Your deadlines and schedule are unaffected.");
     EXPECT_THAT(states(run), ElementsAre(State::Failed));
     EXPECT_EQ(statusOf(essay), TaskStatus::NotStarted);
 }
@@ -494,7 +494,7 @@ TEST_F(ChatTest, ReplanWeekRunsTheRealPlannerAtMostOnce) {
     EXPECT_THAT(states(run), ElementsAre(State::Done, State::Done, State::Skipped, State::Done, State::Skipped,
                                          State::Done));
     EXPECT_EQ(run.steps[1].title, "Rebuild this week's plan");
-    EXPECT_EQ(run.steps[1].detail, "1 study block");
+    EXPECT_EQ(run.steps[1].detail, "1 study task");
     EXPECT_EQ(run.steps[2].detail, "This week's plan was already rebuilt in this request.");
     const auto blocks = schedules.getActiveStudyItems(alice);
     ASSERT_THAT(blocks, SizeIs(1));
