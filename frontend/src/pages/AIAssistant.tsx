@@ -2,16 +2,23 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import { Link } from 'react-router-dom';
 import { Layout, PageHead } from '../components/Layout';
 import { useAuth } from '../auth/AuthContext';
-import { ApiError, chat as askAssistant, generateSchedule, listCourses } from '../api/client';
-import type { GenerateResponse } from '../api/types';
+import { ApiError, generateSchedule, listCourses } from '../api/client';
+import type { ChatStep, ChatTurn, GenerateResponse } from '../api/types';
+import { runLink } from '../lib/chatRun';
 import { formatRange12 } from '../lib/time';
 import { loadChats, newChatId, saveChats, titleFrom, type Chat, type ChatMessage } from './assistant/chatStore';
+import { ReplanNote } from './assistant/ReplanNote';
 import { RichText } from './assistant/RichText';
+import { RunTimeline } from './assistant/RunTimeline';
+import { useChatRun, type TurnEnd } from './assistant/useChatRun';
 import './AIAssistant.css';
 
 const MAX_LEN = 2000;
 const GENERATE_PROMPT = 'Generate a schedule for me';
 const NEXT_PROMPT = 'Tell me what I have to do next';
+const HISTORY_TURNS = 6;
+const GAVE_UP = "This is taking more than a minute, so I stopped waiting. Steps marked done above did happen; check your tasks and schedule.";
+const LOST = 'I lost track of this request. Check your tasks and schedule to see what changed.';
 
 interface Pending {
   chatId: string;
@@ -31,6 +38,24 @@ function describeGenerate(r: GenerateResponse): string {
     for (const w of r.warnings) lines.push(`- ${w}`);
   }
   return lines.join('\n');
+}
+
+/** Where to look after a run we stopped following: only worth a link if an action finished. */
+function linkAfter(steps: ChatStep[]): ChatMessage['link'] {
+  return steps.some((s) => s.kind === 'tool' && s.state === 'done') ? { to: '/schedule', label: 'View Schedule' } : undefined;
+}
+
+function answerFor(end: Exclude<TurnEnd, { kind: 'rejected' }>): ChatMessage {
+  const at = Date.now();
+  if (end.kind === 'finished') {
+    const { run } = end;
+    const fallback = run.status === 'failed' ? 'Something went wrong before I could answer.' : 'Done.';
+    return {
+      role: 'assistant', text: run.reply ?? fallback, at, steps: run.steps, link: runLink(run.touched),
+      replanTicket: run.replanTicket ?? undefined,
+    };
+  }
+  return { role: 'assistant', text: end.kind === 'timed-out' ? GAVE_UP : LOST, at, steps: end.steps, link: linkAfter(end.steps) };
 }
 
 function relTime(ms: number): string {
@@ -54,6 +79,11 @@ export default function AIAssistant() {
   const [courseCode, setCourseCode] = useState<string | null>(null);
   const threadRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const agent = useChatRun((chatId, end) => {
+    if (end.kind === 'rejected') setError({ chatId, message: end.message });
+    else append(chatId, answerFor(end));
+    inputRef.current?.focus();
+  });
 
   useEffect(() => {
     if (studentId) saveChats(studentId, chats);
@@ -68,12 +98,16 @@ export default function AIAssistant() {
   const active = chats.find((c) => c.id === activeId) ?? null;
   const messages = active?.messages ?? [];
   const showPending = pending && pending.chatId === activeId;
+  const live = agent.live && agent.live.chatId === activeId ? agent.live : null;
+  const busyChatId = pending?.chatId ?? agent.live?.chatId ?? null;
+  const busy = busyChatId !== null;
+  const liveKey = live ? `${live.run?.steps.map((s) => s.state).join() ?? ''}|${live.run?.steps.length ?? 0}` : '';
   const visibleError = error && error.chatId === activeId ? error.message : null;
 
   useEffect(() => {
     const el = threadRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [messages.length, showPending, activeId]);
+  }, [messages.length, showPending, liveKey, activeId]);
 
   /** Adds a message to a chat (creating it if needed) and moves it to the top of Recent chats. */
   function append(chatId: string, msg: ChatMessage) {
@@ -86,38 +120,31 @@ export default function AIAssistant() {
     });
   }
 
-  function startTurn(text: string, label: string): string {
+  function startTurn(text: string): string {
     const chatId = activeId ?? newChatId();
     setActiveId(chatId);
     setError(null);
     append(chatId, { role: 'user', text, at: Date.now() });
-    setPending({ chatId, label });
     return chatId;
   }
 
-  async function send(raw: string) {
+  function send(raw: string) {
     const text = raw.trim();
-    if (!text || pending) return;
+    if (!text || busy) return;
     if (text.length > MAX_LEN) {
       setError({ chatId: activeId, message: `Keep your message under ${MAX_LEN} characters.` });
       return;
     }
     setDraft('');
-    const chatId = startTurn(text, 'Thinking…');
-    try {
-      const r = await askAssistant(text);
-      append(chatId, { role: 'assistant', text: r.reply, at: Date.now() });
-    } catch (e) {
-      setError({ chatId, message: e instanceof Error ? e.message : 'The AI assistant is unavailable right now.' });
-    } finally {
-      setPending(null);
-      inputRef.current?.focus();
-    }
+    const history: ChatTurn[] = messages.slice(-HISTORY_TURNS).map((m) => ({ role: m.role, text: m.text.slice(0, MAX_LEN) }));
+    const chatId = startTurn(text);
+    void agent.start(chatId, { message: text, history });
   }
 
   async function generate() {
-    if (pending) return;
-    const chatId = startTurn(GENERATE_PROMPT, 'Building your schedule… this can take up to 10 seconds.');
+    if (busy) return;
+    const chatId = startTurn(GENERATE_PROMPT);
+    setPending({ chatId, label: 'Building your schedule… this can take up to 10 seconds.' });
     try {
       const r = await generateSchedule();
       append(chatId, { role: 'assistant', text: describeGenerate(r), at: Date.now(), link: { to: '/schedule', label: 'View Schedule' } });
@@ -154,21 +181,21 @@ export default function AIAssistant() {
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
-    void send(draft);
+    send(draft);
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
-      void send(draft);
+      send(draft);
     }
   }
 
   const examPrompt = `Tell me about my ${courseCode ?? 'next'} exam`;
   const suggestions = [
     { text: GENERATE_PROMPT, note: 'Plans this week from your tasks and study hours.', run: () => void generate() },
-    { text: NEXT_PROMPT, note: 'Picks the task to start with and why.', run: () => void send(NEXT_PROMPT) },
-    { text: examPrompt, note: 'What is due, when, and how to prepare.', run: () => void send(examPrompt) },
+    { text: NEXT_PROMPT, note: 'Picks the task to start with and why.', run: () => send(NEXT_PROMPT) },
+    { text: examPrompt, note: 'What is due, when, and how to prepare.', run: () => send(examPrompt) },
   ];
 
   return (
@@ -176,7 +203,7 @@ export default function AIAssistant() {
       <PageHead
         crumb={['AI Assistant']}
         title="AI assistant"
-        subtitle="Ask about your tasks and schedule. The assistant can read them but never changes them."
+        subtitle="Ask about your tasks and schedule, or have Cramberry add tasks, move study blocks and replan your week."
       />
       <main className="ai-grid">
         <aside className="panel ai-side" aria-label="Chats">
@@ -197,7 +224,7 @@ export default function AIAssistant() {
                     <span>{c.title}</span>
                     <small>{relTime(c.updatedAt)}</small>
                   </button>
-                  <button type="button" className="linkish ai-del" onClick={() => removeChat(c.id)} aria-label={`Delete chat "${c.title}"`} disabled={pending?.chatId === c.id}>
+                  <button type="button" className="linkish ai-del" onClick={() => removeChat(c.id)} aria-label={`Delete chat "${c.title}"`} disabled={busyChatId === c.id}>
                     Delete
                   </button>
                 </li>
@@ -208,13 +235,13 @@ export default function AIAssistant() {
 
         <section className="panel ai-main" aria-label="Conversation">
           <div className="ai-thread" ref={threadRef} aria-live="polite">
-            {messages.length === 0 && !showPending ? (
+            {messages.length === 0 && !showPending && !live ? (
               <div className="ai-hello">
                 <h2>Hello! What would you like to do today?</h2>
                 <p className="hint">Try one of these to get started</p>
                 <div className="ai-cards">
                   {suggestions.map((s) => (
-                    <button key={s.text} type="button" className="ai-card" onClick={s.run} disabled={!!pending}>
+                    <button key={s.text} type="button" className="ai-card" onClick={s.run} disabled={busy}>
                       <strong>{s.text}</strong>
                       <span className="ai-card-note">{s.note}</span>
                     </button>
@@ -227,15 +254,25 @@ export default function AIAssistant() {
                   <div key={i} className={`ai-msg ai-${m.role}`}>
                     <span className="ai-who">{m.role === 'user' ? 'You' : 'Cramberry'}</span>
                     <div className="ai-bubble">
+                      {m.steps && m.steps.length > 0 && <RunTimeline steps={m.steps} live={false} />}
                       {m.role === 'assistant' ? <RichText text={m.text} /> : <p>{m.text}</p>}
                       {m.link && (
                         <p className="ai-link">
                           <Link to={m.link.to} className="btn small ai-btnlink">{m.link.label}</Link>
                         </p>
                       )}
+                      {m.replanTicket !== undefined && <ReplanNote ticket={m.replanTicket} at={m.at} />}
                     </div>
                   </div>
                 ))}
+                {live && (
+                  <div className="ai-msg ai-assistant ai-live">
+                    <span className="ai-who">Cramberry is working…</span>
+                    <div className="ai-bubble" role="status">
+                      <RunTimeline steps={live.run?.steps ?? []} live />
+                    </div>
+                  </div>
+                )}
                 {showPending && (
                   <div className="ai-msg ai-assistant">
                     <span className="ai-who">Cramberry</span>
@@ -257,8 +294,8 @@ export default function AIAssistant() {
 
           {messages.length > 0 && (
             <div className="ai-chips" aria-label="Suggestions">
-              <button type="button" className="btn small soft" onClick={() => void generate()} disabled={!!pending}>{GENERATE_PROMPT}</button>
-              <button type="button" className="btn small" onClick={() => void send(NEXT_PROMPT)} disabled={!!pending}>{NEXT_PROMPT}</button>
+              <button type="button" className="btn small soft" onClick={() => void generate()} disabled={busy}>{GENERATE_PROMPT}</button>
+              <button type="button" className="btn small" onClick={() => send(NEXT_PROMPT)} disabled={busy}>{NEXT_PROMPT}</button>
             </div>
           )}
 
@@ -275,12 +312,12 @@ export default function AIAssistant() {
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={onKeyDown}
             />
-            <button type="submit" className="btn primary" disabled={!draft.trim() || !!pending}>
+            <button type="submit" className="btn primary" disabled={!draft.trim() || busy}>
               Send
             </button>
           </form>
           <p className="ai-foot">
-            <span>Enter sends, Shift+Enter adds a line. The assistant only sees your tasks and schedule, not earlier messages.</span>
+            <span>Enter sends, Shift+Enter adds a line. The assistant sees your tasks, your schedule and the last few messages.</span>
             <span>{draft.length}/{MAX_LEN}</span>
           </p>
         </section>

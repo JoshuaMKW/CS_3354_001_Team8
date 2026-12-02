@@ -186,10 +186,6 @@ export interface GenerateResponse {
   warnings: string[];
 }
 
-export interface ChatResponse {
-  reply: string;
-}
-
 /** One earlier turn sent with a chat message so the assistant can follow up. */
 export interface ChatTurn {
   role: 'user' | 'assistant';

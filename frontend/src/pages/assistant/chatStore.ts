@@ -1,5 +1,7 @@
 // Per-student chat history, kept in localStorage under cramberry.chats.<studentId>.
-// The backend never sees this history: each chat request carries only the new message.
+// The backend keeps none of it: each chat request carries the new message and the last few turns.
+
+import type { ChatStep } from '../../api/types';
 
 export interface ChatLink {
   to: string;
@@ -11,6 +13,10 @@ export interface ChatMessage {
   text: string;
   at: number;
   link?: ChatLink;
+  /** The assistant's steps for this answer, as the server recorded them. */
+  steps?: ChatStep[];
+  /** Background re-plan this answer queued. */
+  replanTicket?: number;
 }
 
 export interface Chat {

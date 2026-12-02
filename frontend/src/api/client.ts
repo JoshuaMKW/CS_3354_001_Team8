@@ -9,7 +9,6 @@ import type {
   Block,
   BlocksResponse,
   ChatRequest,
-  ChatResponse,
   ChatRun,
   ChatStart,
   Course,
@@ -255,7 +254,6 @@ export const savePreferences = (body: Preferences) =>
 /** Replaces this week's saved schedule. 422 → ApiError with message/details. */
 export const generateSchedule = (day?: Day) =>
   request<GenerateResponse>('POST', '/api/agent/generate', day ? { body: { day } } : {});
-export const chat = (message: string) => request<ChatResponse>('POST', '/api/agent/chat', { body: { message } });
 /** Starts an assistant run (202). 400: bad message; 503: no AI key configured. */
 export const startChat = (body: ChatRequest) => request<ChatStart>('POST', '/api/agent/chat', { body });
 /** The run's latest snapshot. 404 once it expired (15 min after finishing) or isn't yours. */
