@@ -1,6 +1,6 @@
 # Demo reset
 
-`reset_demo.py` puts the demo account back into a believable student's week and writes a cue card of lines to type in the demo.
+`reset_demo.py` puts the demo account back into a believable student's week.
 
 Start the backend, then run from the repo root:
 
@@ -19,9 +19,8 @@ What it does, every run:
 - Adds four courses with class times and five tasks. Due dates are computed from today, so one task is always overdue.
 - Generates this week's plan and checks that it has blocks still ahead.
 - Creates `friend@cramberry.test` (Jordan Park) if missing and shares Claude's schedule with it.
-- Prints the cue card and saves it to `demo/CUE_CARD.md` (git-ignored).
 
-Rerun it right before the demo. Block times change on every run and the cue card's lines name real blocks, so use the card from the latest run. Do the failure beat before any beat that replans the week.
+Rerun it right before the demo, because block times change on every run.
 
 For the Upload Syllabus beat, use `demo/CS3354_syllabus.txt`. The page finds four deadlines in it (Dec 7, 9, 11 and 14, 2026).
 
