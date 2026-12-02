@@ -36,6 +36,33 @@ struct GeminiConfig {
     }
 };
 
+// The chat transcript in domain terms. Only GeminiClient knows the providers' wire formats.
+struct ToolCall {
+    std::string id;  // echoed back in the matching tool result
+    std::string name;
+    Json::Value arguments;  // an object, or null when the model sent arguments that don't parse
+};
+
+struct ChatMessage {
+    enum class Role { System, User, Assistant, Tool };
+    Role role = Role::User;
+    std::string text;
+    std::vector<ToolCall> toolCalls;  // Assistant only
+    std::string toolCallId;           // Tool only: the call this message answers
+};
+
+struct ToolDeclaration {
+    std::string name;
+    std::string description;
+    Json::Value parameters;  // a JSON Schema object
+};
+
+// The model's answer to one call: tool calls to run (often with a short note), or the reply.
+struct ModelTurn {
+    std::string text;
+    std::vector<ToolCall> toolCalls;
+};
+
 // The chat model behind the AI assistant: one call per student message.
 class IChatModel {
 public:
@@ -57,6 +84,11 @@ public:
                                             const std::vector<Assignment>& assignments) override;
     std::string respond(const std::string& instruction, const std::string& message,
                         const Json::Value& responseSchema) override;
+    // One model call. Throws std::runtime_error on network or HTTP errors, or an answer with
+    // neither text nor a tool call.
+    ModelTurn complete(const std::vector<ChatMessage>& messages, const std::vector<ToolDeclaration>& tools);
+    // Only OpenRouter's chat-completions API is spoken with tools; the Gemini API gets text only.
+    bool supportsTools() const { return config_.api == GeminiConfig::Api::OpenRouter; }
 
     // Exposed for unit tests.
     // Every session-sized time the student can study: inside study hours, spaced by the
@@ -72,11 +104,17 @@ public:
     static Json::Value requestBody(const GeminiConfig& config, const std::string& systemInstruction,
                                    const std::string& userText, const Json::Value* schema);
     static std::string replyText(const GeminiConfig& config, const Json::Value& reply);
+    // The chat transcript and tools as the configured API's request body, and its answer back.
+    static Json::Value chatRequestBody(const GeminiConfig& config, const std::vector<ChatMessage>& messages,
+                                       const std::vector<ToolDeclaration>& tools);
+    static ModelTurn parseTurn(const GeminiConfig& config, const Json::Value& reply);
 
 private:
     // Sends one generateContent request and returns the model's text.
     std::string generate(const std::string& systemInstruction, const std::string& userText,
                          const Json::Value* schema);
+    // Sends one request body to the configured API and returns its parsed JSON answer.
+    Json::Value post(const Json::Value& body);
 
     GeminiConfig config_;
     trantor::EventLoopThread loopThread_;  // the HTTP clients' own loop, so sync calls can't deadlock

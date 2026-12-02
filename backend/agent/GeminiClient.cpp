@@ -213,13 +213,98 @@ std::string GeminiClient::replyText(const GeminiConfig& config, const Json::Valu
     return text;
 }
 
+Json::Value GeminiClient::chatRequestBody(const GeminiConfig& config, const std::vector<ChatMessage>& messages,
+                                          const std::vector<ToolDeclaration>& tools) {
+    using Role = ChatMessage::Role;
+    Json::Value body;
+    if (config.api == GeminiConfig::Api::OpenRouter) {
+        body["model"] = config.model;
+        body["messages"] = Json::arrayValue;
+        for (const auto& m : messages) {
+            Json::Value v;
+            switch (m.role) {
+                case Role::System: v["role"] = "system"; break;
+                case Role::User: v["role"] = "user"; break;
+                case Role::Assistant: v["role"] = "assistant"; break;
+                case Role::Tool: v["role"] = "tool"; break;
+            }
+            v["content"] = m.text.empty() && m.role == Role::Assistant ? Json::Value() : Json::Value(m.text);
+            for (const auto& call : m.toolCalls) {
+                Json::Value c;
+                c["id"] = call.id;
+                c["type"] = "function";
+                c["function"]["name"] = call.name;
+                c["function"]["arguments"] = json::write(call.arguments.isObject() ? call.arguments
+                                                                                  : Json::Value(Json::objectValue));
+                v["tool_calls"].append(c);
+            }
+            if (m.role == Role::Tool) v["tool_call_id"] = m.toolCallId;
+            body["messages"].append(v);
+        }
+        for (const auto& tool : tools) {
+            Json::Value t;
+            t["type"] = "function";
+            t["function"]["name"] = tool.name;
+            t["function"]["description"] = tool.description;
+            t["function"]["parameters"] = tool.parameters;
+            body["tools"].append(t);
+        }
+        body["temperature"] = 0.2;
+        if (!config.reasoning) body["reasoning"]["enabled"] = false;
+        return body;
+    }
+    std::string system;
+    for (const auto& m : messages) {
+        if (m.role == Role::System) {
+            system += (system.empty() ? "" : "\n\n") + m.text;
+        } else if (m.role != Role::Tool && !m.text.empty()) {
+            Json::Value v;
+            v["role"] = m.role == Role::User ? "user" : "model";
+            v["parts"][0]["text"] = m.text;
+            body["contents"].append(v);
+        }
+    }
+    body["systemInstruction"]["parts"][0]["text"] = system;
+    body["generationConfig"]["temperature"] = 0.2;
+    return body;
+}
+
+ModelTurn GeminiClient::parseTurn(const GeminiConfig& config, const Json::Value& reply) {
+    if (config.api != GeminiConfig::Api::OpenRouter) return {replyText(config, reply), {}};
+    const Json::Value& message = reply["choices"][0]["message"];
+    ModelTurn turn;
+    if (message["content"].isString()) turn.text = message["content"].asString();
+    for (const auto& c : message["tool_calls"]) {
+        ToolCall call{c["id"].asString(), c["function"]["name"].asString(), Json::Value()};
+        const Json::Value& arguments = c["function"]["arguments"];
+        if (arguments.isObject()) {
+            call.arguments = arguments;
+        } else if (arguments.isString()) {
+            const auto parsed = json::parse(arguments.asString().empty() ? "{}" : arguments.asString());
+            if (parsed && parsed->isObject()) call.arguments = *parsed;
+        }
+        turn.toolCalls.push_back(std::move(call));
+    }
+    if (turn.text.empty() && turn.toolCalls.empty()) {
+        throw std::runtime_error("the AI returned no text (blocked or empty answer)");
+    }
+    return turn;
+}
+
+ModelTurn GeminiClient::complete(const std::vector<ChatMessage>& messages, const std::vector<ToolDeclaration>& tools) {
+    return parseTurn(config_, post(chatRequestBody(config_, messages, supportsTools() ? tools : std::vector<ToolDeclaration>{})));
+}
+
 std::string GeminiClient::generate(const std::string& systemInstruction, const std::string& userText,
                                    const Json::Value* schema) {
+    return replyText(config_, post(requestBody(config_, systemInstruction, userText, schema)));
+}
+
+Json::Value GeminiClient::post(const Json::Value& body) {
     const bool openRouter = config_.api == GeminiConfig::Api::OpenRouter;
     const char* name = openRouter ? "OpenRouter" : "Gemini";
 
-    auto request = drogon::HttpRequest::newHttpJsonRequest(
-        requestBody(config_, systemInstruction, userText, schema));
+    auto request = drogon::HttpRequest::newHttpJsonRequest(body);
     request->setMethod(drogon::Post);
     if (openRouter) {
         request->setPath("/api/v1/chat/completions");
@@ -239,9 +324,9 @@ std::string GeminiClient::generate(const std::string& systemInstruction, const s
         throw std::runtime_error(std::string(name) + " returned HTTP " +
                                  std::to_string(static_cast<int>(response->statusCode())));
     }
-    const auto reply = json::parse(response->body());
+    auto reply = json::parse(response->body());
     if (!reply) throw std::runtime_error(std::string(name) + " sent a response that isn't JSON");
-    return replyText(config_, *reply);
+    return std::move(*reply);
 }
 
 }  // namespace cramberry
