@@ -15,33 +15,39 @@ namespace cramberry {
 
 namespace {
 
+using Clock = std::chrono::steady_clock;
+
 constexpr std::size_t kMaxMessage = 2000;
 constexpr std::size_t kMaxHistory = 6;
-constexpr std::size_t kMaxActions = 5;
 constexpr int kDateTableDays = 14;
 constexpr const char* kNoCourse = "none";
+constexpr const char* kUnavailable =
+    "The AI assistant is unavailable right now. Your tasks and schedule are unaffected.";
 
 constexpr const char* kInstruction =
     "You are Cramberry's study assistant. You answer the student's questions about their tasks and "
-    "schedule below, and you can change them with actions. Reply with JSON: note, actions, replan.\n"
-    "- note: your answer or advice, short and practical (markdown lists and **bold** are fine). "
-    "Don't describe the actions you return: the app reports what each one actually did. Leave it "
-    "empty when an action says it all.\n"
-    "- actions: the changes the student asks for, in order, at most 5. Act on a clear request "
-    "without asking for confirmation. Only act on what the student asks in this message. Refer to "
-    "tasks and blocks only by their handles (T1, B1) from the lists below. If the student names a "
-    "task or block that isn't listed, take no action for it and say in the note that you can't find "
-    "it, using the name they gave. If a request is ambiguous, take no action and ask in the note.\n"
-    "  - createTask: due.date comes from the Dates list and due.time is 24-hour \"HH:MM\", both the "
-    "student's local time; with no time given use \"23:59\". course is one of the course codes, or "
-    "\"none\". type is exam for quizzes, tests and exams. estimatedMinutes defaults to 60; priority "
-    "is 1 high, 2 medium (default) or 3 low.\n"
-    "  - setTaskStatus: COMPLETED for done or finished, IN_PROGRESS for started.\n"
-    "  - moveBlock: the new day and 24-hour start time; the block keeps its length.\n"
-    "  - removeBlock: deletes one study block.\n"
-    "- replan: true when the student asks to replan, rebuild or regenerate their week or schedule, "
-    "or to schedule study time for a task. It rebuilds this week's study blocks after the actions.\n"
-    "Every time you read or write is the student's local time.";
+    "schedule below, and you change them with your tools when they ask. Each tool goes through the "
+    "app's own checks and tells you what happened.\n"
+    "- Act on a clear request without asking for confirmation. Only do what the student asks in this "
+    "message.\n"
+    "- When you call tools, first write one short sentence saying what you're about to do. Call every "
+    "tool you need in the same turn when you can; they run in the order given.\n"
+    "- Refer to tasks and blocks only by their handles (T1, B1) and to courses by their codes, from the "
+    "lists below or from tool results. If the student names a task or block that isn't listed, don't "
+    "call a tool for it: say you can't find it, using the name they gave. If a request is ambiguous, "
+    "ask instead.\n"
+    "- If a tool fails, don't try the same change again. Tell the student why in plain words, using the "
+    "reason the tool gave.\n"
+    "- When you're done, answer in one to three short sentences (markdown lists and **bold** are fine). "
+    "Mention only changes a tool result confirmed.\n"
+    "Every time you read or write is the student's local time. Look dates up in the Dates list; don't "
+    "work them out.";
+
+constexpr const char* kReadOnlyInstruction =
+    "You are Cramberry's study assistant. Answer the student's questions about their tasks and schedule "
+    "below, short and practical (markdown lists and **bold** are fine). In this setup you only answer: "
+    "for a change, tell them which page does it (Tasks or Schedule). Every time below is the student's "
+    "local time.";
 
 std::string trim(const std::string& text) {
     const auto first = text.find_first_not_of(" \t\r\n");
@@ -83,13 +89,14 @@ std::string statusWords(TaskStatus status) {
     switch (status) {
         case TaskStatus::NotStarted: return "not started";
         case TaskStatus::InProgress: return "in progress";
-        case TaskStatus::Completed: return "completed";
+        case TaskStatus::Completed: return "done";
     }
     return "not started";
 }
 
-// Everything one request knows about the student. The model sees only the handles (T1, B1),
-// and the same handles become the schema's enums and the parser's lookup, so they can't drift.
+// Everything one run knows about the student. The model sees only handles (T1, B1). Handles are
+// append-only: a write that creates or moves something hands out the next one, and an old
+// handle never changes meaning, so a stale one fails safely at the controller.
 struct ChatSnapshot {
     Student student;
     LocalClock clock;
@@ -110,20 +117,50 @@ struct ChatSnapshot {
     }
 
     template <typename T>
-    static const T* find(char prefix, const std::vector<T>& items, const std::string& wanted) {
+    static T* find(char prefix, std::vector<T>& items, const std::string& wanted) {
         for (std::size_t i = 0; i < items.size(); ++i) {
             if (handle(prefix, i) == wanted) return &items[i];
         }
         return nullptr;
     }
 
-    const Task* task(const std::string& wanted) const { return find('T', tasks, wanted); }
-    const StudyBlock* block(const std::string& wanted) const { return find('B', blocks, wanted); }
+    Task* task(const std::string& wanted) { return find('T', tasks, wanted); }
+    const StudyBlock* block(const std::string& wanted) { return find('B', blocks, wanted); }
+
+    std::string addTask(Task task) {
+        tasks.push_back(std::move(task));
+        return handle('T', tasks.size() - 1);
+    }
+    std::string addBlock(StudyBlock block) {
+        blocks.push_back(std::move(block));
+        return handle('B', blocks.size() - 1);
+    }
+
+    std::string courseOf(const Task& t) const {
+        const auto it = courseCodeById.find(t.courseId);
+        return it == courseCodeById.end() ? "" : it->second;
+    }
 
     // "Wed Dec 2, 4:00 PM-5:00 PM"
-    std::string blockTime(const StudyBlock& b) const {
-        return clock.formatDate(week.toUtc(b.time.day, b.time.start)) + ", " + clock12(b.time.start) + "-" +
-               clock12(b.time.end);
+    std::string blockTime(const TimeRange& time) const {
+        return clock.formatDate(week.toUtc(time.day, time.start)) + ", " + clock12(time.start) + "-" +
+               clock12(time.end);
+    }
+
+    // "T7: [NOT_STARTED] CS 3354 Quiz (CS 3354), exam, due Fri Dec 4, 10:00 AM, 120 min, priority 1"
+    std::string taskLine(std::size_t i) const {
+        const Task& t = tasks[i];
+        std::string text = handle('T', i) + ": [" + toString(t.status) + "] " + t.title;
+        if (const auto course = courseOf(t); !course.empty()) text += " (" + course + ")";
+        return text + ", " + toString(t.type) + ", due " + clock.format(t.dueAt) + ", " +
+               std::to_string(t.estimatedMinutes) + " min, priority " + std::to_string(t.priority) +
+               (t.isOverdue(now) ? ", OVERDUE" : "");
+    }
+
+    std::string blockLine(std::size_t i) const {
+        const StudyBlock& b = blocks[i];
+        const bool past = week.toUtc(b.time.day, b.time.end) <= now;
+        return handle('B', i) + ": " + blockTime(b.time) + ": " + b.title + (past ? " (already past)" : "");
     }
 
     std::string contextText() const {
@@ -139,22 +176,11 @@ struct ChatSnapshot {
         text += courseIdByCode.empty() ? " none yet\n" : "\n";
 
         text += "Tasks (handle: [status] title (course), type, due, estimate, priority 1=high):\n";
-        for (std::size_t i = 0; i < tasks.size(); ++i) {
-            const Task& t = tasks[i];
-            text += "- " + handle('T', i) + ": [" + toString(t.status) + "] " + t.title;
-            if (auto it = courseCodeById.find(t.courseId); it != courseCodeById.end()) text += " (" + it->second + ")";
-            text += ", " + toString(t.type) + ", due " + clock.format(t.dueAt) + ", " +
-                    std::to_string(t.estimatedMinutes) + " min, priority " + std::to_string(t.priority) +
-                    (t.isOverdue(now) ? ", OVERDUE" : "") + "\n";
-        }
+        for (std::size_t i = 0; i < tasks.size(); ++i) text += "- " + taskLine(i) + "\n";
         if (tasks.empty()) text += "- none\n";
 
         text += "This week's study blocks (handle: when, task):\n";
-        for (std::size_t i = 0; i < blocks.size(); ++i) {
-            const StudyBlock& b = blocks[i];
-            const bool past = week.toUtc(b.time.day, b.time.end) <= now;
-            text += "- " + handle('B', i) + ": " + blockTime(b) + ": " + b.title + (past ? " (already past)" : "") + "\n";
-        }
+        for (std::size_t i = 0; i < blocks.size(); ++i) text += "- " + blockLine(i) + "\n";
         if (blocks.empty()) text += "- none\n";
         return text;
     }
@@ -183,37 +209,26 @@ ChatSnapshot makeSnapshot(const Student& student, const ITaskRepository& taskRep
     return snap;
 }
 
-// ---------------------------------------------------------------- actions
+// ---------------------------------------------------------------- tools
 
 struct CreateTask {
     Task draft;  // dueAt already UTC, courseId resolved
 };
 struct SetTaskStatus {
-    std::string taskId;
-    std::string title;
-    TaskStatus from;
+    std::string handle;
     TaskStatus to;
 };
 struct MoveBlock {
-    BlockMove move;  // to.end = to.start + from.length()
-    std::string title;
+    std::string handle;
+    StudyBlock block;
+    TimeRange to;  // same length as block.time
 };
 struct RemoveBlock {
-    BlockRef ref;
-    std::string title;
+    std::string handle;
+    StudyBlock block;
 };
-using ChatAction = std::variant<CreateTask, SetTaskStatus, MoveBlock, RemoveBlock>;
-
-struct PlannedStep {
-    ChangeResult::Kind kind;
-    ChatAction action;
-};
-
-struct ChatPlan {
-    std::string note;
-    std::vector<PlannedStep> steps;
-    bool replan = false;
-};
+struct ReplanWeek {};
+using ChatAction = std::variant<CreateTask, SetTaskStatus, MoveBlock, RemoveBlock, ReplanWeek>;
 
 template <class... Ts>
 struct Overloaded : Ts... {
@@ -248,11 +263,13 @@ Json::Value patternField(const char* pattern) {
 
 Json::Value clockField() { return patternField("^([01][0-9]|2[0-3]):[0-5][0-9]$"); }
 
-// Strict structured output wants every property required and nothing else allowed.
-Json::Value strictObject(const std::vector<std::pair<std::string, Json::Value>>& properties) {
+Json::Value dayField() { return enumField({"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"}); }
+
+Json::Value objectField(const std::vector<std::pair<std::string, Json::Value>>& properties) {
     Json::Value v;
     v["type"] = "object";
     v["additionalProperties"] = false;
+    v["properties"] = Json::objectValue;
     v["required"] = Json::arrayValue;
     for (const auto& [name, schema] : properties) {
         v["properties"][name] = schema;
@@ -261,53 +278,58 @@ Json::Value strictObject(const std::vector<std::pair<std::string, Json::Value>>&
     return v;
 }
 
-Json::Value dayField() { return enumField({"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"}); }
-
 std::string text(const Json::Value& args, const char* name) {
     return args[name].isString() ? trim(args[name].asString()) : "";
 }
 
-// One row per action kind. The response schema and the parser are both derived from this table.
-struct ActionSpec {
-    ChangeResult::Kind kind;
-    Json::Value (*argsSchema)(const ChatSnapshot&);
-    Outcome<ChatAction> (*parse)(const Json::Value&, const ChatSnapshot&);
-    bool (*available)(const ChatSnapshot&);  // no tasks -> no setTaskStatus, so no empty enums
+// One row per tool. The tool declarations the model sees and the argument parser are both
+// derived from this table, so they can't drift.
+struct ToolSpec {
+    const char* name;
+    const char* description;
+    const char* title;  // the step's title when the arguments are unusable
+    Json::Value (*parameters)(const ChatSnapshot&);
+    Outcome<ChatAction> (*parse)(const Json::Value&, ChatSnapshot&);
+    bool (*available)(const ChatSnapshot&);  // no tasks -> no set_task_status, so no empty enums
 };
 
-const ActionSpec kActionSpecs[] = {
-    {ChangeResult::Kind::CreateTask,
+const ToolSpec kTools[] = {
+    {"create_task",
+     "Add a task. due.date comes from the Dates list and due.time is 24-hour \"HH:MM\", both the "
+     "student's local time; with no time given use \"23:59\". course is one of the course codes, or "
+     "\"none\". type is exam for quizzes, tests and exams. estimatedMinutes defaults to 60; priority is "
+     "1 high, 2 medium (default) or 3 low.",
+     "Add a task",
      [](const ChatSnapshot& snap) {
          std::vector<std::string> courses;
          for (const auto& [code, id] : snap.courseIdByCode) courses.push_back(code);
          courses.push_back(kNoCourse);
-         return strictObject({{"kind", enumField({toString(ChangeResult::Kind::CreateTask)})},
-                              {"title", stringField()},
-                              {"course", enumField(courses)},
-                              {"type", enumField({"assignment", "exam", "study", "other"})},
-                              {"due", strictObject({{"date", patternField("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")},
-                                                    {"time", clockField()}})},
-                              {"estimatedMinutes", integerField()},
-                              {"priority", integerField()}});
+         return objectField({{"title", stringField()},
+                             {"course", enumField(courses)},
+                             {"type", enumField({"assignment", "exam", "study", "other"})},
+                             {"due", objectField({{"date", patternField("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")},
+                                                  {"time", clockField()}})},
+                             {"estimatedMinutes", integerField()},
+                             {"priority", integerField()}});
      },
-     [](const Json::Value& args, const ChatSnapshot& snap) -> Outcome<ChatAction> {
+     [](const Json::Value& args, ChatSnapshot& snap) -> Outcome<ChatAction> {
          Task draft;
          draft.title = text(args, "title");
-         if (draft.title.empty()) return unusable("A new task had no title.");
+         if (draft.title.empty()) return unusable("The new task had no title.");
          const std::string course = text(args, "course");
          if (!course.empty() && course != kNoCourse) {
              const auto it = snap.courseIdByCode.find(course);
-             if (it == snap.courseIdByCode.end()) return unusable("You have no course called " + course + ".");
+             if (it == snap.courseIdByCode.end()) return unusable("There's no course called " + course + ".");
              draft.courseId = it->second;
          }
-         const auto type = parseTaskType(text(args, "type"));
-         if (!type) return unusable("\"" + draft.title + "\" had an unknown task type.");
+         const auto type = parseTaskType(text(args, "type").empty() ? "assignment" : text(args, "type"));
+         if (!type) return unusable("\"" + text(args, "type") + "\" isn't a task type.");
          draft.type = *type;
          const auto date = parseIsoDate(text(args["due"], "date"));
-         const auto minute = json::parseClock(text(args["due"], "time"));
+         const auto minute = json::parseClock(text(args["due"], "time").empty() ? "23:59" : text(args["due"], "time"));
          if (!date || !minute) {
-             return unusable("The due date for \"" + draft.title + "\" (" + text(args["due"], "date") + " " +
-                             text(args["due"], "time") + ") isn't a real date and time.");
+             return unusable("The due date (" + text(args["due"], "date") + " " + text(args["due"], "time") +
+                             ") isn't a real date and time.");
          }
          draft.dueAt = snap.clock.toUtc(*date, *minute);
          draft.estimatedMinutes = args["estimatedMinutes"].isInt() ? args["estimatedMinutes"].asInt() : 60;
@@ -316,291 +338,433 @@ const ActionSpec kActionSpecs[] = {
      },
      [](const ChatSnapshot&) { return true; }},
 
-    {ChangeResult::Kind::SetTaskStatus,
+    {"set_task_status", "Set a task's status: COMPLETED for done or finished, IN_PROGRESS for started.",
+     "Change a task's status",
      [](const ChatSnapshot& snap) {
-         return strictObject({{"kind", enumField({toString(ChangeResult::Kind::SetTaskStatus)})},
-                              {"task", enumField(ChatSnapshot::handles('T', snap.tasks))},
-                              {"status", enumField({"NOT_STARTED", "IN_PROGRESS", "COMPLETED"})}});
+         return objectField({{"task", enumField(ChatSnapshot::handles('T', snap.tasks))},
+                             {"status", enumField({"NOT_STARTED", "IN_PROGRESS", "COMPLETED"})}});
      },
-     [](const Json::Value& args, const ChatSnapshot& snap) -> Outcome<ChatAction> {
-         const Task* task = snap.task(text(args, "task"));
-         if (!task) return unusable("I referred to a task that isn't on your list.");
+     [](const Json::Value& args, ChatSnapshot& snap) -> Outcome<ChatAction> {
+         const std::string handle = text(args, "task");
+         if (!snap.task(handle)) return unusable("There's no task " + handle + " on the student's list.");
          const auto status = parseTaskStatus(text(args, "status"));
-         if (!status) return unusable("\"" + task->title + "\" got an unknown status.");
-         return ChatAction{SetTaskStatus{task->id, task->title, task->status, *status}};
+         if (!status) return unusable("\"" + text(args, "status") + "\" isn't a task status.");
+         return ChatAction{SetTaskStatus{handle, *status}};
      },
      [](const ChatSnapshot& snap) { return !snap.tasks.empty(); }},
 
-    {ChangeResult::Kind::MoveBlock,
+    {"move_block",
+     "Move one study block to a new day and 24-hour start time this week; it keeps its length. The app "
+     "refuses a time outside study hours or on a class.",
+     "Move a study block",
      [](const ChatSnapshot& snap) {
-         return strictObject({{"kind", enumField({toString(ChangeResult::Kind::MoveBlock)})},
-                              {"block", enumField(ChatSnapshot::handles('B', snap.blocks))},
-                              {"to", strictObject({{"day", dayField()}, {"start", clockField()}})}});
+         return objectField({{"block", enumField(ChatSnapshot::handles('B', snap.blocks))},
+                             {"day", dayField()},
+                             {"start", clockField()}});
      },
-     [](const Json::Value& args, const ChatSnapshot& snap) -> Outcome<ChatAction> {
-         const StudyBlock* block = snap.block(text(args, "block"));
-         if (!block) return unusable("I referred to a study block that isn't on your schedule.");
-         const auto day = json::parseDay(text(args["to"], "day"));
-         const auto start = json::parseClock(text(args["to"], "start"));
-         if (!day || !start) return unusable("The new time for \"" + block->title + "\" isn't a real day and time.");
+     [](const Json::Value& args, ChatSnapshot& snap) -> Outcome<ChatAction> {
+         const std::string handle = text(args, "block");
+         const StudyBlock* block = snap.block(handle);
+         if (!block) return unusable("There's no study block " + handle + " on the student's schedule.");
+         const auto day = json::parseDay(text(args, "day"));
+         const auto start = json::parseClock(text(args, "start"));
+         if (!day || !start) return unusable("The new time isn't a real day and 24-hour time.");
          const TimeRange to{*day, *start, *start + block->time.length()};
-         if (!to.isValid()) return unusable("Moving \"" + block->title + "\" there would run past midnight.");
-         return ChatAction{MoveBlock{{block->assignmentId, block->time, to, ""}, block->title}};
+         if (!to.isValid()) return unusable("Moving " + block->title + " there would run past midnight.");
+         return ChatAction{MoveBlock{handle, *block, to}};
      },
      [](const ChatSnapshot& snap) { return !snap.blocks.empty(); }},
 
-    {ChangeResult::Kind::RemoveBlock,
+    {"remove_block", "Delete one study block.", "Remove a study block",
      [](const ChatSnapshot& snap) {
-         return strictObject({{"kind", enumField({toString(ChangeResult::Kind::RemoveBlock)})},
-                              {"block", enumField(ChatSnapshot::handles('B', snap.blocks))}});
+         return objectField({{"block", enumField(ChatSnapshot::handles('B', snap.blocks))}});
      },
-     [](const Json::Value& args, const ChatSnapshot& snap) -> Outcome<ChatAction> {
-         const StudyBlock* block = snap.block(text(args, "block"));
-         if (!block) return unusable("I referred to a study block that isn't on your schedule.");
-         return ChatAction{RemoveBlock{{block->assignmentId, block->time}, block->title}};
+     [](const Json::Value& args, ChatSnapshot& snap) -> Outcome<ChatAction> {
+         const std::string handle = text(args, "block");
+         const StudyBlock* block = snap.block(handle);
+         if (!block) return unusable("There's no study block " + handle + " on the student's schedule.");
+         return ChatAction{RemoveBlock{handle, *block}};
      },
      [](const ChatSnapshot& snap) { return !snap.blocks.empty(); }},
+
+    {"replan_week",
+     "Rebuild this week's study blocks from the current tasks and study preferences. Call it once, after "
+     "any task changes, when the student asks to replan, rebuild or regenerate their week or to schedule "
+     "study time. It replaces every block, so don't also move blocks in the same request.",
+     "Rebuild this week's plan", [](const ChatSnapshot&) { return objectField({}); },
+     [](const Json::Value&, ChatSnapshot&) -> Outcome<ChatAction> { return ChatAction{ReplanWeek{}}; },
+     [](const ChatSnapshot&) { return true; }},
 };
 
-Json::Value responseSchema(const ChatSnapshot& snap) {
-    Json::Value actions;
-    actions["type"] = "array";
-    for (const auto& spec : kActionSpecs) {
-        if (spec.available(snap)) actions["items"]["anyOf"].append(spec.argsSchema(snap));
+std::vector<ToolDeclaration> declarations(const ChatSnapshot& snap) {
+    std::vector<ToolDeclaration> out;
+    for (const auto& spec : kTools) {
+        if (spec.available(snap)) out.push_back({spec.name, spec.description, spec.parameters(snap)});
     }
-    Json::Value replan;
-    replan["type"] = "boolean";
-    return strictObject({{"note", stringField()}, {"actions", actions}, {"replan", replan}});
+    return out;
 }
 
-// All or nothing: the first unusable action fails the whole plan, so nothing is written.
-// Text that isn't a plan at all becomes the note, so the chat still answers.
-Outcome<ChatPlan> parsePlan(const std::string& modelText, const ChatSnapshot& snap) {
-    const auto parsed = json::parse(modelText);
-    if (!parsed || !parsed->isObject()) return ChatPlan{trim(modelText), {}, false};
-    ChatPlan plan;
-    plan.note = text(*parsed, "note");
-    plan.replan = (*parsed)["replan"].isBool() && (*parsed)["replan"].asBool();
-    const Json::Value& actions = (*parsed)["actions"];
-    if (!actions.isArray()) return plan;
-    if (actions.size() > kMaxActions) {
-        return unusable("That's more than " + std::to_string(kMaxActions) + " changes at once. Ask for fewer at a time.");
-    }
-    for (const auto& args : actions) {
-        const std::string kind = text(args, "kind");
-        const auto spec = std::find_if(std::begin(kActionSpecs), std::end(kActionSpecs), [&](const ActionSpec& s) {
-            return toString(s.kind) == kind && s.available(snap);
-        });
-        if (spec == std::end(kActionSpecs)) return unusable("I tried a kind of change I can't make (" + kind + ").");
-        auto action = spec->parse(args, snap);
-        if (!action) return action.error();
-        plan.steps.push_back({spec->kind, std::move(action.value())});
-    }
-    return plan;
-}
-
-// What a step does, in the student's local time: {past tense, imperative}.
-std::pair<std::string, std::string> describe(const ChatAction& action, const ChatSnapshot& snap) {
+// The step's title, in the student's local time.
+std::string title(const ChatAction& action, ChatSnapshot& snap) {
     return std::visit(
         Overloaded{
-            [&](const CreateTask& a) {
-                std::string what = a.draft.title + " (";
-                if (auto it = snap.courseCodeById.find(a.draft.courseId); it != snap.courseCodeById.end()) {
-                    what += it->second + " ";
-                }
-                what += toString(a.draft.type) + ", due " + snap.clock.format(a.draft.dueAt) + ", " +
-                        std::to_string(a.draft.estimatedMinutes) + " min)";
-                return std::pair("Added " + what, "Add " + what);
-            },
-            [&](const SetTaskStatus& a) {
-                const std::string what = a.title + " " + statusWords(a.to);
-                return std::pair("Marked " + what, "Mark " + what);
-            },
+            [&](const CreateTask& a) { return "Add " + a.draft.title + ", due " + snap.clock.format(a.draft.dueAt); },
+            [&](const SetTaskStatus& a) { return "Mark " + snap.task(a.handle)->title + " " + statusWords(a.to); },
             [&](const MoveBlock& a) {
-                const std::string what = a.title + " from " + toString(a.move.from) + " to " + toString(a.move.to);
-                return std::pair("Moved " + what, "Move " + what);
+                return "Move " + a.block.title + " study to " + dayName(a.to.day) + " " + clock12(a.to.start);
             },
             [&](const RemoveBlock& a) {
-                const std::string what = a.title + " on " + toString(a.ref.time);
-                return std::pair("Removed " + what, "Remove " + what);
+                return "Remove " + a.block.title + " study on " + dayName(a.block.time.day) + " " +
+                       clock12(a.block.time.start);
             },
+            [&](const ReplanWeek&) { return std::string("Rebuild this week's plan"); },
         },
         action);
 }
 
-std::string changeLine(const ChangeResult& c) {
-    switch (c.state) {
-        case ChangeResult::State::Applied:
-            return c.summary + ".";
-        case ChangeResult::State::Failed: {
-            std::string why = c.error->message;
-            if (!why.empty() && why.back() == '.') why.pop_back();
-            std::string line = "Couldn't " + lowerFirst(c.summary) + ": " + why;
-            for (std::size_t i = 0; i < c.error->details.size(); ++i) {
-                line += (i == 0 ? " (" : "; ") + c.error->details[i];
+// What one successful action did.
+struct Applied {
+    std::string detail;    // for the step, e.g. "9 study blocks"
+    std::string summary;   // past tense, for the fallback reply
+    Json::Value forModel;  // the tool result: new handles and local times
+};
+
+// One run's mutable state. Owned by the one worker carrying the run out.
+class Runner {
+public:
+    Runner(const IUserRepository& users, const ITaskRepository& taskRepo, TaskController& tasks,
+           ScheduleController& schedule, AgentController& planner, IChatModel& model,
+           const TasksChanged& onTasksChanged, const ChatLimits& limits,
+           const ChatAssistant::Publish& publish)
+        : users_(users),
+          taskRepo_(taskRepo),
+          tasks_(tasks),
+          schedule_(schedule),
+          planner_(planner),
+          model_(model),
+          onTasksChanged_(onTasksChanged),
+          limits_(limits),
+          publish_(publish) {}
+
+    ChatRun go(const std::string& studentId, const std::string& message, Timestamp now,
+               const std::vector<ChatHistoryEntry>& history) {
+        studentId_ = studentId;
+        now_ = now;
+        const auto deadline = Clock::now() + limits_.budget;
+        std::optional<std::string> reply;
+        bool modelFailed = false;
+        try {
+            std::size_t think = begin(ChatStep::Kind::Think, "Reading your week");
+            const auto student = users_.findById(studentId);
+            if (!student) {
+                finish(think, ChatStep::State::Failed, "Account not found");
+                return end(ChatRun::Status::Failed, "I couldn't find your account. Please sign in again.");
             }
-            return line + (c.error->details.empty() ? "." : ").");
+            snap_ = makeSnapshot(*student, taskRepo_, schedule_, now);
+            const bool tools = model_.supportsTools();
+            std::vector<ChatMessage> messages = {
+                {ChatMessage::Role::System,
+                 std::string(tools ? kInstruction : kReadOnlyInstruction) + "\n\n" + snap_.contextText() +
+                     historyText(history),
+                 {}, ""},
+                {ChatMessage::Role::User, message, {}, ""}};
+
+            for (int round = 1; round <= limits_.maxRounds && !stopped_; ++round) {
+                if (round > 1) {
+                    if (Clock::now() >= deadline) break;
+                    think = begin(ChatStep::Kind::Think, "Thinking");
+                }
+                ModelTurn turn;
+                try {
+                    turn = model_.complete(messages, tools ? declarations(snap_) : std::vector<ToolDeclaration>{});
+                } catch (const std::exception& e) {
+                    LOG_WARN << "AI chat failed: " << e.what();
+                    finish(think, ChatStep::State::Failed, "The AI didn't answer");
+                    modelFailed = true;
+                    break;
+                }
+                if (!tools || turn.toolCalls.empty()) {
+                    finish(think, ChatStep::State::Done);
+                    reply = trim(turn.text);
+                    break;
+                }
+                run_.steps[think].thought = trim(turn.text);
+                finish(think, ChatStep::State::Done);
+                messages.push_back({ChatMessage::Role::Assistant, turn.text, turn.toolCalls, ""});
+                failedThisTurn_ = false;
+                for (const auto& call : turn.toolCalls) {
+                    messages.push_back({ChatMessage::Role::Tool, json::write(runTool(call)), {}, call.id});
+                }
+            }
+        } catch (const std::exception& e) {
+            LOG_ERROR << "AI chat run failed: " << e.what();
+            for (auto& step : run_.steps) {
+                if (step.state == ChatStep::State::Running) step.state = ChatStep::State::Failed;
+            }
+            modelFailed = true;
         }
-        case ChangeResult::State::Skipped:
-            return "Not tried, because the step above failed: " + lowerFirst(c.summary) + ".";
-    }
-    return c.summary;
-}
 
-// The model's note is shown only when every step worked, so a cheerful note can never
-// contradict a failure line.
-std::string composeReply(const std::string& note, const std::vector<ChangeResult>& changes) {
-    const bool failed = std::any_of(changes.begin(), changes.end(),
-                                    [](const ChangeResult& c) { return c.state == ChangeResult::State::Failed; });
-    std::string reply = failed ? "" : note;
-    for (std::size_t i = 0; i < changes.size(); ++i) {
-        reply += (i == 0 ? (reply.empty() ? "" : "\n\n") : "\n") + std::string("- ") + changeLine(changes[i]);
+        // The Tasks page re-plans in the background after a task change; chat does the same,
+        // unless this run already rebuilt the week or edited a block a background plan would undo.
+        if (planInputsChanged_ && !replanned_ && !blockChanged_ && onTasksChanged_) {
+            if (const auto ticket = onTasksChanged_(studentId)) run_.replanTicket = ticket;
+        }
+        if (reply && !reply->empty()) return end(ChatRun::Status::Done, *reply);
+        if (modelFailed && !wrote()) return end(ChatRun::Status::Failed, kUnavailable);
+        return end(ChatRun::Status::Done, fallbackReply());
     }
-    if (reply.empty()) reply = "I don't have anything to add. Ask me about your tasks or schedule, or tell me what to change.";
-    return reply;
-}
 
-std::string historyText(const std::vector<ChatHistoryEntry>& history) {
-    if (history.empty()) return "";
-    const std::size_t first = history.size() > kMaxHistory ? history.size() - kMaxHistory : 0;
-    std::string text = "\nRecent conversation, oldest first (the lists above are current; use this only to "
-                       "understand follow-ups):\n";
-    for (std::size_t i = first; i < history.size(); ++i) {
-        const auto& entry = history[i];
-        text += (entry.role == ChatHistoryEntry::Role::Student ? "Student: " : "Cramberry: ") +
-                cut(entry.text, kMaxMessage) + "\n";
+private:
+    static std::string historyText(const std::vector<ChatHistoryEntry>& history) {
+        if (history.empty()) return "";
+        const std::size_t first = history.size() > kMaxHistory ? history.size() - kMaxHistory : 0;
+        std::string text = "\nRecent conversation, oldest first (the lists above are current; use this only to "
+                           "understand follow-ups):\n";
+        for (std::size_t i = first; i < history.size(); ++i) {
+            const auto& entry = history[i];
+            text += (entry.role == ChatHistoryEntry::Role::Student ? "Student: " : "Cramberry: ") +
+                    cut(entry.text, kMaxMessage) + "\n";
+        }
+        return text;
     }
-    return text;
-}
+
+    bool wrote() const { return run_.tasksTouched || run_.scheduleTouched; }
+
+    void publish() {
+        if (publish_) publish_(run_);
+    }
+
+    std::size_t begin(ChatStep::Kind kind, std::string title) {
+        ChatStep step;
+        step.id = static_cast<int>(run_.steps.size()) + 1;
+        step.kind = kind;
+        step.title = std::move(title);
+        run_.steps.push_back(std::move(step));
+        started_.push_back(Clock::now());
+        publish();
+        return run_.steps.size() - 1;
+    }
+
+    void finish(std::size_t index, ChatStep::State state, std::string detail = {},
+                std::vector<std::string> details = {}) {
+        ChatStep& step = run_.steps[index];
+        step.state = state;
+        step.detail = std::move(detail);
+        step.details = std::move(details);
+        step.ms = static_cast<int>(
+            std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - started_[index]).count());
+        publish();
+    }
+
+    // A tool step that never ran.
+    Json::Value skip(std::string title, std::string why) {
+        const std::size_t step = begin(ChatStep::Kind::Tool, std::move(title));
+        run_.steps[step].state = ChatStep::State::Skipped;
+        run_.steps[step].detail = why;
+        publish();
+        Json::Value result;
+        result["ok"] = false;
+        result["skipped"] = true;
+        result["error"] = "Not run: " + lowerFirst(why);
+        return result;
+    }
+
+    Json::Value fail(std::size_t step, const Error& error, const std::string& title) {
+        finish(step, ChatStep::State::Failed, error.message, error.details);
+        failedThisTurn_ = true;
+        std::string why = error.message;
+        if (!why.empty() && why.back() == '.') why.pop_back();
+        lines_.push_back("Couldn't " + lowerFirst(title) + ": " + why +
+                         (error.details.empty() ? "." : " (" + error.details.front() + ")."));
+        Json::Value result;
+        result["ok"] = false;
+        result["error"] = error.message;
+        result["details"] = Json::arrayValue;
+        for (const auto& d : error.details) result["details"].append(d);
+        return result;
+    }
+
+    // Runs one tool call and returns its result for the model. Every call gets exactly one.
+    Json::Value runTool(const ToolCall& call) {
+        const ToolSpec* spec = nullptr;
+        for (const auto& s : kTools) {
+            if (call.name == s.name) spec = &s;
+        }
+        const std::string fallbackTitle = spec ? spec->title : "Use an unknown action (" + call.name + ")";
+        if (toolCalls_ >= limits_.maxToolCalls) {
+            stopped_ = true;
+            return skip(fallbackTitle, "This request already used its " + std::to_string(limits_.maxToolCalls) +
+                                           " actions.");
+        }
+        if (failedThisTurn_) return skip(fallbackTitle, "An earlier action in this turn failed.");
+        ++toolCalls_;
+
+        if (!spec || call.arguments.isNull()) {
+            const std::size_t step = begin(ChatStep::Kind::Tool, fallbackTitle);
+            const std::string why = spec ? "The action's arguments weren't valid JSON."
+                                         : "There's no action called " + call.name + ".";
+            return fail(step, unusable(why), fallbackTitle);
+        }
+        auto action = spec->parse(call.arguments, snap_);
+        if (!action) return fail(begin(ChatStep::Kind::Tool, fallbackTitle), action.error(), fallbackTitle);
+        if (std::holds_alternative<ReplanWeek>(action.value()) && replanned_) {
+            return skip(spec->title, "This week's plan was already rebuilt in this request.");
+        }
+
+        const std::string stepTitle = title(action.value(), snap_);
+        const std::size_t step = begin(ChatStep::Kind::Tool, stepTitle);
+        auto applied = apply(action.value());
+        if (!applied) return fail(step, applied.error(), stepTitle);
+        finish(step, ChatStep::State::Done, applied.value().detail);
+        lines_.push_back(applied.value().summary);
+        Json::Value result = applied.value().forModel;
+        result["ok"] = true;
+        return result;
+    }
+
+    Outcome<Applied> apply(const ChatAction& action) {
+        return std::visit(
+            Overloaded{
+                [&](const CreateTask& a) -> Outcome<Applied> {
+                    auto created = tasks_.createTask(studentId_, a.draft, now_);
+                    if (!created) return created.error();
+                    run_.tasksTouched = planInputsChanged_ = true;
+                    const std::string handle = snap_.addTask(created.value());
+                    const Task& t = created.value();
+                    const std::string course = snap_.courseOf(t);
+                    Applied out;
+                    out.detail = (course.empty() ? "" : course + " ") + toString(t.type) + ", " +
+                                 std::to_string(t.estimatedMinutes) + " min";
+                    out.summary = "Added **" + t.title + "**, due " + snap_.clock.format(t.dueAt);
+                    out.forModel["task"] = handle;
+                    out.forModel["result"] = "Added " + snap_.taskLine(snap_.tasks.size() - 1);
+                    return out;
+                },
+                [&](const SetTaskStatus& a) -> Outcome<Applied> {
+                    Task& task = *snap_.task(a.handle);
+                    auto updated = tasks_.setStatus(studentId_, task.id, a.to, now_);
+                    if (!updated) return updated.error();
+                    run_.tasksTouched = true;
+                    planInputsChanged_ |= updated.value().changesPlanFrom(task);
+                    task = updated.value();
+                    Applied out;
+                    out.detail = "Now " + statusWords(a.to);
+                    out.summary = "Marked **" + task.title + "** " + statusWords(a.to);
+                    out.forModel["result"] = a.handle + " " + task.title + " is now " + toString(a.to);
+                    return out;
+                },
+                [&](const MoveBlock& a) -> Outcome<Applied> {
+                    auto moved = schedule_.moveBlock(studentId_, {a.block.assignmentId, a.block.time, a.to, ""}, now_);
+                    if (!moved) return moved.error();
+                    run_.scheduleTouched = blockChanged_ = true;
+                    const std::string handle = snap_.addBlock({a.block.title, a.block.assignmentId, a.to});
+                    Applied out;
+                    out.detail = "Was " + toString(a.block.time);
+                    out.summary = "Moved **" + a.block.title + "** study to " + snap_.blockTime(a.to);
+                    out.forModel["block"] = handle;
+                    out.forModel["result"] = "Moved " + a.handle + " to " + snap_.blockTime(a.to) + ". It is now " +
+                                             handle + "; " + a.handle + " no longer exists.";
+                    return out;
+                },
+                [&](const RemoveBlock& a) -> Outcome<Applied> {
+                    auto removed = schedule_.removeBlock(studentId_, {a.block.assignmentId, a.block.time});
+                    if (!removed) return removed.error();
+                    run_.scheduleTouched = blockChanged_ = true;
+                    Applied out;
+                    out.detail = "Removed";
+                    out.summary =
+                        "Removed the **" + a.block.title + "** study block on " + snap_.blockTime(a.block.time);
+                    out.forModel["result"] = "Removed " + a.handle + ".";
+                    return out;
+                },
+                [&](const ReplanWeek&) -> Outcome<Applied> {
+                    auto plan = planner_.generate(studentId_, std::nullopt, now_);
+                    if (!plan) return plan.error();
+                    run_.scheduleTouched = replanned_ = true;
+                    const auto n = plan.value().blocks.size();
+                    const std::string count = std::to_string(n) + " study block" + (n == 1 ? "" : "s");
+                    Applied out;
+                    out.detail = count;
+                    out.summary = "Rebuilt this week's plan: " + count;
+                    out.forModel["result"] = "Rebuilt this week's plan: " + count +
+                                             ". Every earlier block handle is gone; these are the new blocks.";
+                    out.forModel["blocks"] = Json::arrayValue;
+                    for (const auto& b : plan.value().blocks) {
+                        snap_.addBlock(b);
+                        out.forModel["blocks"].append(snap_.blockLine(snap_.blocks.size() - 1));
+                    }
+                    out.forModel["warnings"] = Json::arrayValue;
+                    for (const auto& w : plan.value().warnings) out.forModel["warnings"].append(w);
+                    return out;
+                },
+            },
+            action);
+    }
+
+    // The reply when the model didn't write one: what happened, from the steps themselves.
+    std::string fallbackReply() const {
+        if (lines_.empty()) return "I couldn't finish that, and nothing was changed. Try asking again.";
+        std::string reply = "Here's what happened:";
+        for (const auto& line : lines_) reply += "\n- " + line;
+        return reply;
+    }
+
+    ChatRun end(ChatRun::Status status, std::string reply) {
+        run_.status = status;
+        run_.reply = std::move(reply);
+        publish();
+        return run_;
+    }
+
+    const IUserRepository& users_;
+    const ITaskRepository& taskRepo_;
+    TaskController& tasks_;
+    ScheduleController& schedule_;
+    AgentController& planner_;
+    IChatModel& model_;
+    const TasksChanged& onTasksChanged_;
+    const ChatLimits& limits_;
+    const ChatAssistant::Publish& publish_;
+
+    std::string studentId_;
+    Timestamp now_ = 0;
+    ChatSnapshot snap_;
+    ChatRun run_;
+    std::vector<Clock::time_point> started_;  // index i <-> run_.steps[i]
+    std::vector<std::string> lines_;          // what each tool did, for the fallback reply
+    int toolCalls_ = 0;
+    bool failedThisTurn_ = false;
+    bool stopped_ = false;            // the tool cap refused a call: no more model calls
+    bool replanned_ = false;          // replan_week runs at most once
+    bool planInputsChanged_ = false;  // what the planner reads: titles, due times, estimates, completion
+    bool blockChanged_ = false;
+};
 
 }  // namespace
 
-std::string toString(ChangeResult::Kind kind) {
-    switch (kind) {
-        case ChangeResult::Kind::CreateTask: return "createTask";
-        case ChangeResult::Kind::SetTaskStatus: return "setTaskStatus";
-        case ChangeResult::Kind::MoveBlock: return "moveBlock";
-        case ChangeResult::Kind::RemoveBlock: return "removeBlock";
-        case ChangeResult::Kind::Replan: return "replan";
-    }
-    return "replan";
-}
-
 ChatAssistant::ChatAssistant(const IUserRepository& users, const ITaskRepository& taskRepo,
                              TaskController& tasks, ScheduleController& schedule, AgentController& planner,
-                             IChatModel& model, TasksChanged onTasksChanged)
+                             IChatModel& model, TasksChanged onTasksChanged, ChatLimits limits)
     : users_(users),
       taskRepo_(taskRepo),
       tasks_(tasks),
       schedule_(schedule),
       planner_(planner),
       model_(model),
-      onTasksChanged_(std::move(onTasksChanged)) {}
+      onTasksChanged_(std::move(onTasksChanged)),
+      limits_(limits) {}
 
-Outcome<ChatTurn> ChatAssistant::respond(const std::string& studentId, const std::string& message,
-                                         Timestamp now, const std::vector<ChatHistoryEntry>& history) {
-    const std::string question = trim(message);
+Outcome<std::string> ChatAssistant::checkMessage(const std::string& message) {
+    std::string question = trim(message);
     if (question.empty()) return invalid("Type a message first");
     if (question.size() > kMaxMessage) return invalid("Messages must be 2000 characters or fewer");
-    const auto student = users_.findById(studentId);
-    if (!student) return notFound("Account not found");
+    return question;
+}
 
-    const ChatSnapshot snap = makeSnapshot(*student, taskRepo_, schedule_, now);
-    std::string answer;
-    try {
-        answer = model_.respond(std::string(kInstruction) + "\n\n" + snap.contextText() + historyText(history),
-                                question, responseSchema(snap));
-    } catch (const std::exception& e) {
-        LOG_WARN << "AI chat failed: " << e.what();
-        return Error{ErrorCode::Unavailable,
-                     "The AI assistant is unavailable right now. Your tasks and schedule are unaffected.", {}};
-    }
-
-    ChatTurn turn;
-    const auto plan = parsePlan(answer, snap);
-    if (!plan) {
-        turn.reply = "I didn't change anything. " + plan.error().message;
-        return turn;
-    }
-
-    bool failed = false;
-    bool planInputsChanged = false;  // what the planner reads: titles, due times, estimates, completion
-    bool blockChanged = false;
-    for (const auto& step : plan.value().steps) {
-        const auto [done, todo] = describe(step.action, snap);
-        ChangeResult result{step.kind, ChangeResult::State::Skipped, todo, std::nullopt};
-        if (failed) {
-            turn.changes.push_back(std::move(result));
-            continue;
-        }
-        const std::optional<Error> error = std::visit(
-            Overloaded{
-                [&](const CreateTask& a) -> std::optional<Error> {
-                    auto created = tasks_.createTask(studentId, a.draft, now);
-                    if (!created) return created.error();
-                    turn.tasksTouched = planInputsChanged = true;
-                    return std::nullopt;
-                },
-                [&](const SetTaskStatus& a) -> std::optional<Error> {
-                    auto updated = tasks_.setStatus(studentId, a.taskId, a.to, now);
-                    if (!updated) return updated.error();
-                    turn.tasksTouched = true;
-                    planInputsChanged |= (a.from == TaskStatus::Completed) != (a.to == TaskStatus::Completed);
-                    return std::nullopt;
-                },
-                [&](const MoveBlock& a) -> std::optional<Error> {
-                    auto moved = schedule_.moveBlock(studentId, a.move, now);
-                    if (!moved) return moved.error();
-                    turn.scheduleTouched = blockChanged = true;
-                    return std::nullopt;
-                },
-                [&](const RemoveBlock& a) -> std::optional<Error> {
-                    auto removed = schedule_.removeBlock(studentId, a.ref);
-                    if (!removed) return removed.error();
-                    turn.scheduleTouched = blockChanged = true;
-                    return std::nullopt;
-                },
-            },
-            step.action);
-        if (error) {
-            failed = true;
-            result.state = ChangeResult::State::Failed;
-            result.error = error;
-        } else {
-            result.state = ChangeResult::State::Applied;
-            result.summary = done;
-        }
-        turn.changes.push_back(std::move(result));
-    }
-
-    bool replanned = false;
-    if (plan.value().replan) {
-        ChangeResult result{ChangeResult::Kind::Replan, ChangeResult::State::Skipped, "Rebuild this week's schedule",
-                            std::nullopt};
-        if (!failed) {
-            const auto generated = planner_.generate(studentId, std::nullopt, now);
-            if (generated) {
-                const auto n = generated.value().blocks.size();
-                result.state = ChangeResult::State::Applied;
-                result.summary = "Rebuilt this week's schedule: " + std::to_string(n) + " study block" + (n == 1 ? "" : "s");
-                turn.scheduleTouched = replanned = true;
-            } else {
-                failed = true;
-                result.state = ChangeResult::State::Failed;
-                result.error = generated.error();
-            }
-        }
-        turn.changes.push_back(std::move(result));
-    }
-
-    // The Tasks page re-plans in the background after a task change; chat does the same, unless
-    // this turn already rebuilt the week or moved a block a background plan would overwrite.
-    if (planInputsChanged && !replanned && !blockChanged && onTasksChanged_) {
-        if (const auto ticket = onTasksChanged_(studentId)) turn.replanTicket = ticket;
-    }
-
-    turn.reply = composeReply(plan.value().note, turn.changes);
-    return turn;
+ChatRun ChatAssistant::run(const std::string& studentId, const std::string& message, Timestamp now,
+                           const std::vector<ChatHistoryEntry>& history, const Publish& publish) {
+    return Runner(users_, taskRepo_, tasks_, schedule_, planner_, model_, onTasksChanged_, limits_, publish)
+        .go(studentId, message, now, history);
 }
 
 }  // namespace cramberry

@@ -500,20 +500,68 @@ Body (optional): `{"day": "Wed"}`. When `day` is given, only that day's study ho
 
 ### `POST /api/agent/chat`
 
-Ask the AI assistant about your tasks and schedule. The assistant sees the student's current and recent tasks and this week's schedule. It can't change any data.
+Ask the AI assistant about your tasks and schedule, or ask it to change them. The assistant sees the student's current and recent tasks, this week's study blocks and a 14-day date table, all in the student's local time. It works in rounds: each round is one model call, which may call tools; the server runs each tool through the same controllers and checks as the Tasks and Schedule pages, sends the result back to the model, and the model either calls more tools or answers.
 
-Body: `{"message": "What should I work on first today?"}`. The message must be 1–2000 characters.
+Body: `{"message": "I have a CS 3354 quiz Friday at 10am, about 2h prep. Add it and replan my week", "history": [{"role": "user", "text": "…"}, {"role": "assistant", "text": "…"}]}`. The message must be 1–2000 characters. `history` is optional; only the last 6 entries are used, each cut to 2000 characters.
+
+**202 Accepted**: the run has started on a worker thread. Poll it with `GET /api/agent/chat/runs/{runId}`.
+
+```json
+{"runId": "9f2c…"}
+```
+
+**Tools the model can call:**
+
+| Tool | What it does | Runs through |
+| :--- | :--- | :--- |
+| `create_task` | Adds a task. The due date and time are the student's local time; the server converts them to UTC. | `TaskController::createTask` |
+| `set_task_status` | Marks a task not started, in progress or completed. | `TaskController::setStatus` |
+| `move_block` | Moves a study block to a new day and start time; it keeps its length. | `ScheduleController::moveBlock` (study preferences and class times are checked) |
+| `remove_block` | Deletes a study block. | `ScheduleController::removeBlock` |
+| `replan_week` | Rebuilds this week's plan, at most once per run. | `POST /api/agent/generate`'s planner |
+
+The model names tasks and blocks by short handles (`T1`, `B1`) that the server resolves; an unknown handle is refused before any controller runs. Limits per run: 5 model calls, 8 tool calls, and no new model call after 30 seconds. If an action fails, the actions after it in the same round are skipped and the model gets the reason. If the model fails or a limit stops the run after something was changed, the run still ends `done`, with a reply the server writes from what happened.
+
+When a run changed tasks in a way that affects the plan but didn't edit any block, the server queues the same background re-plan the Tasks page does, and `replanTicket` is set.
+
+**Errors:**
+- `400` for an empty or too-long message, or a malformed `history`
+- `503` `"The AI assistant isn't set up on this server"` (no AI key)
+
+With `GEMINI_API_KEY` (and no `OPENROUTER_API_KEY`) the assistant only answers: no tools are offered.
+
+### `GET /api/agent/chat/runs/{runId}`
+
+The run's timeline so far. Poll every few hundred milliseconds until `status` isn't `running`. Runs are kept in memory for 15 minutes after they finish.
 
 **200 OK**
 
 ```json
-{"reply": "Start with the CS 3354 Assignment: it's high priority and due Thursday…"}
+{
+  "status": "done",
+  "steps": [
+    {"id": 1, "kind": "think", "title": "Reading your week", "state": "done", "thought": "Friday is Dec 4. I'll add the quiz, then rebuild your plan.", "ms": 1240},
+    {"id": 2, "kind": "tool", "title": "Add CS 3354 Quiz, due Fri Dec 4, 10:00 AM", "state": "done", "detail": "CS 3354 exam, 120 min", "ms": 85},
+    {"id": 3, "kind": "tool", "title": "Rebuild this week's plan", "state": "done", "detail": "9 study blocks", "ms": 5210},
+    {"id": 4, "kind": "think", "title": "Thinking", "state": "done", "ms": 1130}
+  ],
+  "reply": "Added your **CS 3354 Quiz** and rebuilt your week: 2 prep sessions on Wed and Thu evening.",
+  "touched": {"tasks": true, "schedule": true},
+  "replanTicket": null
+}
 ```
 
-**Errors:**
-- `400` for an empty or too-long message
-- `503` `"The AI assistant isn't set up on this server"` (no AI key)
-- `503` `"The AI assistant is unavailable right now. Your tasks and schedule are unaffected."`
+| Field | Meaning |
+| :--- | :--- |
+| `status` | `running`, then `done` or `failed`. `failed` only when the model couldn't answer and nothing was changed. |
+| `steps` | Append-only. `kind` is `think` (one model call) or `tool` (one action). `state` goes from `running` to `done`, `failed` or `skipped` once. |
+| `steps[].thought` | Think steps only: the model's short note that came with its tool calls. |
+| `steps[].detail`, `details` | Done: a short outcome. Failed: the controller's error message and details, e.g. `["\"Essay\" overlaps CS 3354 Lecture …"]`. Skipped: why it didn't run. |
+| `reply` | Set once `status` isn't `running`. Markdown-lite: `**bold**`, lists and line breaks. |
+| `touched` | Whether the run changed tasks or the schedule, so the client can refresh those pages. |
+| `replanTicket` | A background re-plan this run queued; poll `GET /api/agent/replans/{ticket}`. |
+
+**Errors:** `404` `"Not found"` for an unknown or expired run, or another student's run.
 
 ### `GET /api/agent/runs`
 

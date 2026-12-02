@@ -167,6 +167,7 @@ int main() {
         const TasksChanged tasksChanged =
             autoReplan ? TasksChanged([&regenerator](const std::string& id) { return regenerator.request(id); })
                        : TasksChanged{};
+        ChatRuns chatRuns;
         std::unique_ptr<ChatAssistant> assistant;
         if (gemini) {
             assistant = std::make_unique<ChatAssistant>(users, tasks, taskController, scheduleController, agent,
@@ -179,7 +180,7 @@ int main() {
         registerTaskRoutes(app, taskController, guard, tasksChanged);
         registerScheduleRoutes(app, scheduleController, guard);
         registerScheduleSharingRoutes(app, scheduleSharing, guard);
-        registerAgentRoutes(app, agent, assistant.get(), regenerator, guard);
+        registerAgentRoutes(app, agent, assistant.get(), chatRuns, slowWork, regenerator, guard);
         registerSettingsRoutes(app, settingsController, settings, guard);
         registerNotificationRoutes(app, notificationController, notificationSettings, inbox, guard);
 

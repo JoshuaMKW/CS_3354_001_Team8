@@ -182,13 +182,29 @@ def place(base, tok, wanted, spare):
     raise AssertionError(f"could not place blocks: {schedule(base, tok)}")
 
 
+def chat(base, tok, message):
+    """Starts a chat run and polls it to the end. Returns (200 when done, else the error status, reply)."""
+    status, body, _ = call(base, "POST", "/api/agent/chat", {"message": message}, tok)
+    if status != 202:
+        return status, body.get("error", "") if isinstance(body, dict) else str(body)
+    deadline = time.time() + 90
+    while time.time() < deadline:
+        status, run, _ = call(base, "GET", f"/api/agent/chat/runs/{body['runId']}", None, tok)
+        if status != 200 or run["status"] != "running":
+            break
+        time.sleep(0.3)
+    if status != 200:
+        return status, str(run)
+    return (200 if run["status"] == "done" else 503), run.get("reply") or ""
+
+
 def ask(base, tok, message):
     """Sends the message, and a yes when the assistant asks to confirm. Returns (status, [replies])."""
-    status, body, _ = call(base, "POST", "/api/agent/chat", {"message": message}, tok, timeout=90)
-    replies = [body.get("reply", "") if isinstance(body, dict) else str(body)]
-    if status == 200 and CONFIRM.search(replies[0]):
-        status, body, _ = call(base, "POST", "/api/agent/chat", {"message": "Yes, please do that."}, tok, timeout=90)
-        replies.append(body.get("reply", "") if isinstance(body, dict) else str(body))
+    status, reply = chat(base, tok, message)
+    replies = [reply]
+    if status == 200 and CONFIRM.search(reply):
+        status, reply = chat(base, tok, "Yes, please do that.")
+        replies.append(reply)
     return status, replies
 
 

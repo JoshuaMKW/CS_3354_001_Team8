@@ -63,14 +63,16 @@ struct ModelTurn {
     std::vector<ToolCall> toolCalls;
 };
 
-// The chat model behind the AI assistant: one call per student message.
+// The chat model behind the AI assistant. ChatAssistant calls it once per round of its loop.
 class IChatModel {
 public:
     virtual ~IChatModel() = default;
-    // The provider must answer with JSON matching responseSchema (a JSON Schema object).
-    // Returns the raw text. Throws std::runtime_error on network, HTTP or empty answers.
-    virtual std::string respond(const std::string& instruction, const std::string& message,
-                                const Json::Value& responseSchema) = 0;
+    // One model call. Throws std::runtime_error on network or HTTP errors, or an answer with
+    // neither text nor a tool call.
+    virtual ModelTurn complete(const std::vector<ChatMessage>& messages,
+                               const std::vector<ToolDeclaration>& tools) = 0;
+    // False when the provider is spoken to without tools: the assistant then only answers.
+    virtual bool supportsTools() const = 0;
 };
 
 // The Gemini API (generativelanguage.googleapis.com). Calls block the calling thread,
@@ -82,13 +84,9 @@ public:
 
     std::vector<StudyBlock> proposeSchedule(const StudyPreferences& prefs,
                                             const std::vector<Assignment>& assignments) override;
-    std::string respond(const std::string& instruction, const std::string& message,
-                        const Json::Value& responseSchema) override;
-    // One model call. Throws std::runtime_error on network or HTTP errors, or an answer with
-    // neither text nor a tool call.
-    ModelTurn complete(const std::vector<ChatMessage>& messages, const std::vector<ToolDeclaration>& tools);
+    ModelTurn complete(const std::vector<ChatMessage>& messages, const std::vector<ToolDeclaration>& tools) override;
     // Only OpenRouter's chat-completions API is spoken with tools; the Gemini API gets text only.
-    bool supportsTools() const { return config_.api == GeminiConfig::Api::OpenRouter; }
+    bool supportsTools() const override { return config_.api == GeminiConfig::Api::OpenRouter; }
 
     // Exposed for unit tests.
     // Every session-sized time the student can study: inside study hours, spaced by the

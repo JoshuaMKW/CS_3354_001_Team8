@@ -24,6 +24,7 @@ std::optional<std::vector<ChatHistoryEntry>> historyFromJson(const Json::Value& 
 }  // namespace
 
 void registerAgentRoutes(drogon::HttpAppFramework& app, AgentController& agent, ChatAssistant* assistant,
+                         ChatRuns& chatRuns, trantor::ConcurrentTaskQueue& slowWork,
                          const BackgroundRegenerator& regenerator, const AuthGuard& guard) {
     app.registerHandler(
         "/api/agent/generate",
@@ -51,25 +52,40 @@ void registerAgentRoutes(drogon::HttpAppFramework& app, AgentController& agent, 
 
     app.registerHandler(
         "/api/agent/chat",
-        guard(
-            [assistant](const http::HttpRequestPtr& req, const std::string& studentId) {
-                if (!assistant) {
-                    return http::error(drogon::k503ServiceUnavailable, "The AI assistant isn't set up on this server");
-                }
-                const auto body = http::body(req);
-                if (!body) return http::badBody();
-                const std::string message =
-                    (*body)["message"].isString() ? (*body)["message"].asString() : "";
-                const auto history = historyFromJson((*body)["history"]);
-                if (!history) {
-                    return http::error(drogon::k400BadRequest,
-                                       "history must be a list of {role: \"user\" or \"assistant\", text}");
-                }
-                return http::respond(assistant->respond(studentId, message, json::nowMinutes(), *history),
-                                     [](const ChatTurn& turn) { return json::toJson(turn); });
-            },
-            AuthGuard::Speed::Slow),
+        guard([assistant, &chatRuns, &slowWork](const http::HttpRequestPtr& req, const std::string& studentId) {
+            if (!assistant) {
+                return http::error(drogon::k503ServiceUnavailable, "The AI assistant isn't set up on this server");
+            }
+            const auto body = http::body(req);
+            if (!body) return http::badBody();
+            const auto message =
+                ChatAssistant::checkMessage((*body)["message"].isString() ? (*body)["message"].asString() : "");
+            if (!message) return http::error(message.error());
+            auto history = historyFromJson((*body)["history"]);
+            if (!history) {
+                return http::error(drogon::k400BadRequest,
+                                   "history must be a list of {role: \"user\" or \"assistant\", text}");
+            }
+            const std::string runId = chatRuns.start(studentId, ChatRuns::Clock::now());
+            slowWork.runTaskInQueue([assistant, &chatRuns, runId, studentId, question = message.value(),
+                                     history = std::move(*history)] {
+                assistant->run(studentId, question, json::nowMinutes(), history,
+                               [&](const ChatRun& run) { chatRuns.publish(runId, run, ChatRuns::Clock::now()); });
+            });
+            Json::Value v;
+            v["runId"] = runId;
+            return http::json(v, drogon::k202Accepted);
+        }),
         {drogon::Post});
+
+    app.registerHandler(
+        "/api/agent/chat/runs/{runId}",
+        guard.withId([&chatRuns](const http::HttpRequestPtr&, const std::string& studentId, const std::string& runId) {
+            const auto run = chatRuns.find(studentId, runId, ChatRuns::Clock::now());
+            if (!run) return http::error(drogon::k404NotFound, "Not found");
+            return http::json(json::toJson(*run));
+        }),
+        {drogon::Get});
 
     app.registerHandler("/api/agent/runs",
                         guard([&agent](const http::HttpRequestPtr&, const std::string& studentId) {
