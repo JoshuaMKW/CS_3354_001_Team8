@@ -6,6 +6,7 @@
 
 #include "agent/AgentController.h"
 #include "agent/ChatAssistant.h"
+#include "agent/ChatRun.h"
 #include "common/Json.h"
 #include "common/Time.h"
 #include "schedule/ScheduleController.h"
@@ -47,6 +48,39 @@ TEST(LocalClock, KnowsWhichDatesExist) {
     EXPECT_TRUE((LocalDate{2028, 2, 29}).isValid());
     EXPECT_FALSE((LocalDate{2026, 2, 30}).isValid());
     EXPECT_FALSE((LocalDate{2026, 13, 1}).isValid());
+}
+
+// ---------------------------------------------------------------- ChatRuns
+
+TEST(ChatRuns, OnlyTheOwnerCanReadARunAndItExpiresFifteenMinutesAfterItFinishes) {
+    using namespace std::chrono_literals;
+    ChatRuns runs;
+    const ChatRuns::Clock::time_point t0{};
+    const std::string id = runs.start("alice", t0);
+    const std::string other = runs.start("alice", t0);
+    EXPECT_NE(id, other);
+    EXPECT_GE(id.size(), 32u) << "run ids are unguessable";
+
+    ASSERT_TRUE(runs.find("alice", id, t0));
+    EXPECT_EQ(runs.find("alice", id, t0)->status, ChatRun::Status::Running);
+    EXPECT_FALSE(runs.find("bob", id, t0)) << "another student's run is not found";
+    EXPECT_FALSE(runs.find("alice", "no-such-run", t0));
+
+    ChatRun running;
+    running.steps.push_back({1, ChatStep::Kind::Think, "Reading your week"});
+    runs.publish(id, running, t0 + 1h);
+    EXPECT_TRUE(runs.find("alice", id, t0 + 2h)) << "a running run never expires";
+    EXPECT_THAT(runs.find("alice", id, t0 + 2h)->steps, SizeIs(1));
+
+    ChatRun done = running;
+    done.status = ChatRun::Status::Done;
+    done.reply = "All set.";
+    runs.publish(id, done, t0 + 2h);
+    EXPECT_EQ(runs.find("alice", id, t0 + 2h + 14min)->reply, "All set.");
+    EXPECT_FALSE(runs.find("alice", id, t0 + 2h + 15min));
+    runs.start("bob", t0 + 3h);
+    EXPECT_FALSE(runs.find("alice", id, t0 + 2h)) << "starting a run purges expired ones";
+    EXPECT_TRUE(runs.find("alice", other, t0 + 3h)) << "an unfinished run is kept";
 }
 
 // ---------------------------------------------------------------- ChatAssistant

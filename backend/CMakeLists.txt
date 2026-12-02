@@ -58,6 +58,7 @@ if(CRAMBERRY_BUILD_SERVER AND Drogon_FOUND AND OpenSSL_FOUND)
         agent/AgentRepository.cpp
         agent/AgentRoutes.cpp
         agent/ChatAssistant.cpp
+        agent/ChatRun.cpp
         agent/GeminiClient.cpp
         agent/Planning.cpp
         common/Http.cpp
