@@ -1,0 +1,23 @@
+CS 3354.001 Software Engineering, Fall 2026
+Instructor office hours: Tuesday and Thursday 2:30-3:30 PM, ECSS 4.405
+Class meetings: Monday and Wednesday 10:00-11:15 AM, Friday 1:00-2:15 PM
+
+Grading
+  Team project (deliverables 1-4 and final): 45%
+  In-class quizzes: 10%
+  Final exam: 35%
+  Participation and peer evaluation: 10%
+
+Late work loses 10% per day. Submit everything through eLearning unless the
+instructor says otherwise.
+
+Remaining schedule
+Week 15: Software testing and test planning (Chapter 8)
+Week 15: Release planning and maintenance (Chapter 9)
+- Deliverable 4 (verification and validation plan) due Dec 7 at 11:59 PM
+- Final project report due December 9 by 11:59 PM
+- Peer evaluation submission due 12/11 at 5:00 PM
+Week 16: Course review, no new material
+- Final exam (comprehensive, closed book) on Dec 14 at 2:00 PM
+
+Academic integrity: all team deliverables must list each member's contribution.
