@@ -32,6 +32,24 @@ public:
     }
 };
 
+// Courses only: the settings tests need a student's class times and nothing else.
+class InMemoryCourseRepository : public ITaskRepository {
+public:
+    std::map<std::string, std::vector<Course>> courses;
+
+    std::vector<Course> listCourses(const std::string& studentId) const override {
+        auto it = courses.find(studentId);
+        return it == courses.end() ? std::vector<Course>{} : it->second;
+    }
+    std::optional<Course> findCourse(const std::string&, const std::string&) const override { return std::nullopt; }
+    void saveCourse(const Course& course) override { courses[course.studentId].push_back(course); }
+    bool deleteCourse(const std::string&, const std::string&) override { return false; }
+    std::vector<Task> listTasks(const std::string&, const TaskFilter&) const override { return {}; }
+    std::optional<Task> findTask(const std::string&, const std::string&) const override { return std::nullopt; }
+    void saveTask(const Task&) override {}
+    bool deleteTask(const std::string&, const std::string&) override { return false; }
+};
+
 class InMemoryScheduleRepository : public IScheduleRepository {
 public:
     std::map<std::string, std::vector<StudyBlock>> schedules;

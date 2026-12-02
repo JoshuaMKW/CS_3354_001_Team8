@@ -6,6 +6,7 @@
 
 #include "schedule/Schedule.h"
 #include "settings/SettingsRepository.h"
+#include "tasks/Task.h"
 
 namespace cramberry {
 
@@ -31,7 +32,7 @@ struct SaveResult {
 class SettingsController {
 public:
     SettingsController(ISettingsRepository& settings, IScheduleRepository& schedule,
-                       IScheduleRegenerator& regenerator);
+                       const ITaskRepository& courses, IScheduleRegenerator& regenerator);
 
     SaveResult saveStudyPreferences(const std::string& studentId, const StudyPreferences& prefs);
 
@@ -41,6 +42,7 @@ public:
 private:
     ISettingsRepository& settings_;
     IScheduleRepository& schedule_;
+    const ITaskRepository& courses_;
     IScheduleRegenerator& regenerator_;
 };
 

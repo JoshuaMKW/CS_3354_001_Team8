@@ -18,6 +18,8 @@ add_library(cramberry_backend
     settings/SettingsController.cpp
     schedule/UploadSchedule.cpp
     schedule/ViewSchedule.cpp
+    tasks/ClassTimes.cpp
+    tasks/Task.cpp
 )
 target_include_directories(cramberry_backend PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
@@ -75,8 +77,6 @@ if(CRAMBERRY_BUILD_SERVER AND Drogon_FOUND AND OpenSSL_FOUND)
         schedule/ScheduleSharingRoutes.cpp
         settings/SettingsRepository.cpp
         settings/SettingsRoutes.cpp
-        tasks/ClassTimes.cpp
-        tasks/Task.cpp
         tasks/TaskController.cpp
         tasks/TaskRepository.cpp
         tasks/TaskRoutes.cpp

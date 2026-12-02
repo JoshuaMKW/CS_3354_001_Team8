@@ -3,8 +3,8 @@
 namespace cramberry {
 
 SettingsController::SettingsController(ISettingsRepository& settings, IScheduleRepository& schedule,
-                                       IScheduleRegenerator& regenerator)
-    : settings_(settings), schedule_(schedule), regenerator_(regenerator) {}
+                                       const ITaskRepository& courses, IScheduleRegenerator& regenerator)
+    : settings_(settings), schedule_(schedule), courses_(courses), regenerator_(regenerator) {}
 
 std::optional<std::string> SettingsController::validate(const StudyPreferences& prefs) {
     if (prefs.sessionMinutes <= 0) {

@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "common/Outcome.h"
+#include "settings/SettingsRepository.h"
 #include "tasks/Task.h"
 
 namespace cramberry {
@@ -35,7 +36,8 @@ public:
     static constexpr int kMaxEstimateMinutes = 7 * 24 * 60;
     static constexpr std::size_t kMaxMeetings = 21;
 
-    explicit TaskController(ITaskRepository& tasks) : tasks_(tasks) {}
+    TaskController(ITaskRepository& tasks, const ISettingsRepository& settings)
+        : tasks_(tasks), settings_(settings) {}
 
     std::vector<Course> listCourses(const std::string& studentId) const;
     Outcome<Course> createCourse(const std::string& studentId, const CourseInput& input);
@@ -64,6 +66,7 @@ private:
     std::optional<Error> checkCourse(const std::string& studentId, const std::string& courseId) const;
 
     ITaskRepository& tasks_;
+    const ISettingsRepository& settings_;
 };
 
 }  // namespace cramberry

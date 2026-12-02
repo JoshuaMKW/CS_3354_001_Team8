@@ -37,8 +37,9 @@ class ManageStudyPreferences : public ::testing::Test {
 protected:
     InMemorySettingsRepository settings;
     InMemoryScheduleRepository schedule;
+    InMemoryCourseRepository courses;
     RecordingRegenerator regenerator;
-    SettingsController controller{settings, schedule, regenerator};
+    SettingsController controller{settings, schedule, courses, regenerator};
 
     void SetUp() override {
         settings.rows[kStudent] = defaultPreferences();

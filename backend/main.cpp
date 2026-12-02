@@ -155,10 +155,10 @@ int main() {
         UserController userController(users, envInt("CRAMBERRY_PASSWORD_ITERATIONS",
                                                      crypto::kDefaultPasswordIterations));
         AuthGuard guard(userController, slowWork);
-        TaskController taskController(tasks);
+        TaskController taskController(tasks, settings);
         AgentController agent(users, tasks, settings, schedules, agentRuns, gemini.get(), aiEngine);
         BackgroundRegenerator regenerator(agent, slowWork);
-        SettingsController settingsController(settings, schedules, regenerator);
+        SettingsController settingsController(settings, schedules, tasks, regenerator);
         NotificationController notificationController(notificationSettings);
         ScheduleController scheduleController(schedules, settings, tasks, users);
         InboxGateway inboxGateway(inbox);

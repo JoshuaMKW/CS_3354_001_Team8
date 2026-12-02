@@ -35,7 +35,7 @@ protected:
     SqlNotificationRepository notificationSettings{*db};
     SqlInbox inbox{*db};
     SqlAgentRepository agentRuns{*db};
-    TaskController tasks{taskRepo};
+    TaskController tasks{taskRepo, settings};
 
     std::string addStudent(const std::string& email, int utcOffsetMinutes = 0) {
         Student s{crypto::newId(), "Student " + email, email, utcOffsetMinutes, kNow};
