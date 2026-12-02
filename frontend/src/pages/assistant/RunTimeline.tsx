@@ -60,11 +60,13 @@ function StepRow({ step, elapsed }: { step: ChatStep; elapsed: number | undefine
 }
 
 /**
- * The assistant's steps. While the run is live every step shows and the running one counts up;
- * once it finished the list folds into a "5 steps · 8.2 s" toggle that still shows failed steps.
+ * The assistant's steps. While the run is live every step shows and the running one counts up.
+ * Once finished, the newest message keeps its steps open under a "5 steps · 8.2 s" toggle; older
+ * ones fold to the toggle plus any failed steps. A click on the toggle wins over either default.
  */
-export function RunTimeline({ steps, live }: { steps: ChatStep[]; live: boolean }) {
-  const [open, setOpen] = useState(false);
+export function RunTimeline({ steps, live, newest = false }: { steps: ChatStep[]; live: boolean; newest?: boolean }) {
+  const [picked, setPicked] = useState<boolean | null>(null);
+  const open = picked ?? newest;
   const firstSeen = useRef(new Map<number, number>());
   const now = useNow(live && steps.some((s) => s.state === 'running'));
 
@@ -90,7 +92,7 @@ export function RunTimeline({ steps, live }: { steps: ChatStep[]; live: boolean 
   const shown = open ? steps : collapsedSteps(steps);
   return (
     <div className="ai-run">
-      <button type="button" className="ai-run-toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      <button type="button" className="ai-run-toggle" aria-expanded={open} onClick={() => setPicked(!open)}>
         <span className="ai-run-chev" aria-hidden="true">▸</span>
         {runSummary(steps)}
       </button>

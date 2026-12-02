@@ -104,10 +104,20 @@ export default function AIAssistant() {
   const liveKey = live ? `${live.run?.steps.map((s) => s.state).join() ?? ''}|${live.run?.steps.length ?? 0}` : '';
   const visibleError = error && error.chatId === activeId ? error.message : null;
 
+  // While Cramberry works, follow the running step at the bottom. Once a message lands, show as much of
+  // it as fits without scrolling past its top, so a finished run's steps stay in view above the reply.
+  const following = live !== null || !!showPending;
   useEffect(() => {
     const el = threadRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [messages.length, showPending, liveKey, activeId]);
+    if (!el) return;
+    const newest = el.lastElementChild;
+    if (following || !newest) {
+      el.scrollTop = el.scrollHeight;
+      return;
+    }
+    const top = newest.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop;
+    el.scrollTop = Math.min(el.scrollHeight - el.clientHeight, top - 4);
+  }, [messages.length, following, liveKey, activeId]);
 
   /** Adds a message to a chat (creating it if needed) and moves it to the top of Recent chats. */
   function append(chatId: string, msg: ChatMessage) {
@@ -254,7 +264,7 @@ export default function AIAssistant() {
                   <div key={i} className={`ai-msg ai-${m.role}`}>
                     <span className="ai-who">{m.role === 'user' ? 'You' : 'Cramberry'}</span>
                     <div className="ai-bubble">
-                      {m.steps && m.steps.length > 0 && <RunTimeline steps={m.steps} live={false} />}
+                      {m.steps && m.steps.length > 0 && <RunTimeline steps={m.steps} live={false} newest={i === messages.length - 1} />}
                       {m.role === 'assistant' ? <RichText text={m.text} /> : <p>{m.text}</p>}
                       {m.link && (
                         <p className="ai-link">
