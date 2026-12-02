@@ -1,8 +1,18 @@
 #include "user/UserRepository.h"
 
 #include <array>
+#include <ctime>
+#include "user/Totp.h"
 
 namespace cramberry {
+bool SqlUserRepository::verifySecondFactor(const std::string& studentId, const std::string& code) {
+    auto rows=db_.exec("SELECT secret, last_step FROM mfa WHERE student_id=$1 AND enabled=1", studentId);
+    if(rows.empty()) return true;
+    auto step=verifyTotp(rows[0]["secret"].as<std::string>(),code,std::time(nullptr));
+    if(step<0) return false;
+    return db_.exec("UPDATE mfa SET last_step=$1 WHERE student_id=$2 AND last_step<$1",step,studentId).affectedRows()==1;
+}
+
 
 namespace {
 
@@ -68,6 +78,7 @@ void SqlUserRepository::remove(const std::string& studentId) {
     db_.exec("DELETE FROM schedule_shares WHERE owner_student_id = $1 OR recipient_student_id = $1",
              studentId);
     static constexpr std::array kOwnedTables = {
+        "mfa", "task_links",
         "sessions",      "generation_runs", "notifications",         "study_blocks",
         "tasks",         "courses",         "notification_settings", "study_preferences",
     };

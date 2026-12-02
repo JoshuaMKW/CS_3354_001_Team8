@@ -43,3 +43,9 @@ yarn-error.log*
 next-env.d.ts
 
 __pycache__/
+**/vcpkg_installed/
+**/.next/
+*.db
+*.db-shm
+*.db-wal
+/test-results/

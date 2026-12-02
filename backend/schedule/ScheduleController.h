@@ -53,6 +53,8 @@ public:
                                                Timestamp now);
     // Removes one block. Fewer study blocks can't break a preference, so nothing is re-checked.
     Outcome<std::vector<StudyBlock>> removeBlock(const std::string& studentId, const BlockRef& block);
+    Outcome<std::vector<StudyBlock>> addBlock(const std::string& studentId,
+                                             const BlockRef& block, Timestamp now);
     void clear(const std::string& studentId);
     // iCalendar (RFC 5545) with this week's study blocks and upcoming deadlines.
     Outcome<std::string> exportIcs(const std::string& studentId, Timestamp now) const;

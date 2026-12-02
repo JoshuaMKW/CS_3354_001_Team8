@@ -40,6 +40,7 @@ public:
                                Timestamp expiresAt) = 0;
     virtual std::optional<std::string> findSession(const std::string& tokenHash, Timestamp now) const = 0;
     virtual void deleteSession(const std::string& tokenHash) = 0;
+    virtual bool verifySecondFactor(const std::string&, const std::string&) { return true; }
 };
 
 }  // namespace cramberry

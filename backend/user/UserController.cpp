@@ -80,13 +80,14 @@ Outcome<SignedIn> UserController::registerStudent(const std::string& name, const
 }
 
 Outcome<SignedIn> UserController::login(const std::string& email, const std::string& password,
-                                        Timestamp now) {
+                                        Timestamp now, const std::string& code) {
     const auto found = users_.findByEmail(normalizeEmail(email));
     if (!found) {
         crypto::verifyPassword(password, dummyHash_);  // same cost as a real check
         return kBadCredentials;
     }
     if (!crypto::verifyPassword(password, found->passwordHash)) return kBadCredentials;
+    if (!users_.verifySecondFactor(found->student.id, code)) return Error{ErrorCode::Unauthorized, "Enter a valid, unused authenticator code", {}};
     return startSession(found->student, now);
 }
 

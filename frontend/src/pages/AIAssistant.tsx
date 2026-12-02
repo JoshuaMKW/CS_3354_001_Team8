@@ -2,15 +2,19 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import { Link } from 'react-router-dom';
 import { Layout, PageHead } from '../components/Layout';
 import { useAuth } from '../auth/AuthContext';
-import { ApiError, chat as askAssistant, generateSchedule, listCourses } from '../api/client';
+import { ApiError, chat as askAssistant, generateSchedule, listCourses, listTasks, createTask, getPreferences } from '../api/client';
 import type { GenerateResponse } from '../api/types';
+import { extractDeadlines } from './schedule/create/syllabus';
+import { fromLocalInputs } from './schedule/view/shared';
 import { formatRange12 } from '../lib/time';
 import { loadChats, newChatId, saveChats, titleFrom, type Chat, type ChatMessage } from './assistant/chatStore';
+import { editScheduleFromChat, isScheduleEdit } from './assistant/scheduleEdits';
 import { RichText } from './assistant/RichText';
 import './AIAssistant.css';
 
 const MAX_LEN = 2000;
 const GENERATE_PROMPT = 'Generate a schedule for me';
+const GENERATE_REQUEST = /\b(?:generate|genrate|make|build|create)\b[^.!?\n]*\bsch(?:ed|el)[a-z]*\b/i;
 const NEXT_PROMPT = 'Tell me what I have to do next';
 
 interface Pending {
@@ -102,32 +106,75 @@ export default function AIAssistant() {
       setError({ chatId: activeId, message: `Keep your message under ${MAX_LEN} characters.` });
       return;
     }
+    if (GENERATE_REQUEST.test(text) && !isScheduleEdit.test(text)) {
+      await generate(text);
+      return;
+    }
     setDraft('');
     const chatId = startTurn(text, 'Thinking…');
     try {
+      if (isScheduleEdit.test(text)) {
+        const reply = await editScheduleFromChat(text);
+        append(chatId, { role: 'assistant', text: reply, at: Date.now(), link: { to: '/schedule', label: 'View Schedule' } });
+        return;
+      }
       const r = await askAssistant(text);
       append(chatId, { role: 'assistant', text: r.reply, at: Date.now() });
     } catch (e) {
-      setError({ chatId, message: e instanceof Error ? e.message : 'The AI assistant is unavailable right now.' });
+      setError({ chatId, message: e instanceof ApiError && e.details?.length ? [e.message, ...e.details].join(' ') : e instanceof Error ? e.message : 'The AI assistant is unavailable right now.' });
     } finally {
       setPending(null);
       inputRef.current?.focus();
     }
   }
 
-  async function generate() {
+  async function generate(prompt = GENERATE_PROMPT) {
     if (pending) return;
-    const chatId = startTurn(GENERATE_PROMPT, 'Building your schedule… this can take up to 10 seconds.');
+    const source = [...messages.filter((m) => m.role === 'user').map((m) => m.text), prompt];
+    if (draft.trim() && draft.trim() !== prompt) source.push(draft.trim());
+    const chatId = startTurn(prompt, 'Building your schedule…');
+    const imported: string[] = [];
+    const warnings: string[] = [];
     try {
+      const { preferences } = await getPreferences();
+      if (!preferences.studyHours.length) {
+        throw new ApiError(422, { error: 'Add available study hours under When can you study? before generating a schedule.' });
+      }
+      const tasks = await listTasks();
+      for (const row of extractDeadlines(source.join('\n').split('\n').map(line => line.replace(GENERATE_REQUEST, '').trim()).join('\n'), new Date(), true)) {
+        const dueAt = fromLocalInputs(row.date, row.time, student?.utcOffsetMinutes ?? 0);
+        const duration = /\b(\d+(?:\.\d+)?)\s*(hours?|hrs?|minutes?|mins?)\b/i.exec(row.source);
+        const title = row.title.replace(/\[\s*\]|\(\s*\)/g, '').replace(/\s+/g, ' ').trim();
+        if (!title || GENERATE_REQUEST.test(title)) continue;
+        if (!dueAt || Date.parse(dueAt) <= Date.now()) {
+          warnings.push(`Skipped “${title}” because its date has passed or is invalid.`);
+          continue;
+        }
+        const existing = tasks.find(t => t.title.toLowerCase() === title.toLowerCase() && Date.parse(t.dueAt) === Date.parse(dueAt));
+        if (existing) continue;
+        const minutes = duration ? Math.round(Number(duration[1]) * (/^h/i.test(duration[2]) ? 60 : 1)) : row.estimatedMinutes;
+        if (!Number.isFinite(minutes) || minutes < 1 || minutes > 10080) {
+          warnings.push(`Skipped “${title}” because its study duration must be between 1 and 10,080 minutes.`);
+          continue;
+        }
+        const notes = duration ? 'Imported from AI Assistant with your stated duration.' : 'Imported from AI Assistant. Study duration is an assumption; adjust it in Create Schedule.';
+        tasks.push(await createTask({ title, dueAt, type: row.type, estimatedMinutes: minutes, notes }));
+        imported.push(title);
+      }
+      setDraft('');
       const r = await generateSchedule();
-      append(chatId, { role: 'assistant', text: describeGenerate(r), at: Date.now(), link: { to: '/schedule', label: 'View Schedule' } });
+      const assumptions = tasks.filter(t => t.notes?.startsWith('Imported from AI Assistant. Study duration') && r.schedule.some(b => b.assignmentId === t.id));
+      const intro = assumptions.length ? `I used assumed study times where you did not specify them: ${assumptions.map(t => `${t.title} (${t.estimatedMinutes} min)`).join(', ')}. You can adjust these estimates in Create Schedule.\n\n` : '';
+      const saved = imported.length ? `\n\nSaved ${imported.length} task(s) from this chat.` : '';
+      append(chatId, { role: 'assistant', text: intro + describeGenerate({ ...r, warnings: [...r.warnings, ...warnings] }) + saved, at: Date.now(), link: { to: '/schedule', label: 'View Schedule' } });
     } catch (e) {
       if (e instanceof ApiError && e.status === 422) {
-        const details = e.details?.length ? `\n\n${e.details.map((d) => `- ${d}`).join('\n')}` : '';
-        const needsPrefs = /preferences/i.test(e.message);
+        const issues = [...(e.details ?? []), ...warnings];
+        const details = issues.length ? `\n\n${issues.map((d) => `- ${d}`).join('\n')}` : '';
+        const needsPrefs = /preferences|study hours|study time|availability/i.test(e.message);
         append(chatId, {
           role: 'assistant',
-          text: `I couldn't build a schedule: ${e.message}${details}`,
+          text: `I couldn't build a schedule: ${e.message}${details}${imported.length ? `\n\nSaved ${imported.length} task(s). You can retry after updating your settings.` : ''}`,
           at: Date.now(),
           link: needsPrefs ? { to: '/planner/settings', label: 'Set study settings' } : { to: '/schedule', label: 'View Schedule' },
         });
@@ -166,7 +213,7 @@ export default function AIAssistant() {
 
   const examPrompt = `Tell me about my ${courseCode ?? 'next'} exam`;
   const suggestions = [
-    { text: GENERATE_PROMPT, note: 'Plans this week from your tasks and study hours.', run: () => void generate() },
+    { text: GENERATE_PROMPT, note: 'Plans from your tasks, dates pasted in this chat, and study hours.', run: () => void generate() },
     { text: NEXT_PROMPT, note: 'Picks the task to start with and why.', run: () => void send(NEXT_PROMPT) },
     { text: examPrompt, note: 'What is due, when, and how to prepare.', run: () => void send(examPrompt) },
   ];
@@ -280,7 +327,7 @@ export default function AIAssistant() {
             </button>
           </form>
           <p className="ai-foot">
-            <span>Enter sends, Shift+Enter adds a line. The assistant only sees your tasks and schedule, not earlier messages.</span>
+            <span>Enter sends, Shift+Enter adds a line. Paste dated tasks to generate a schedule, or ask to add, move, rename, or delete a study block.</span>
             <span>{draft.length}/{MAX_LEN}</span>
           </p>
         </section>

@@ -126,6 +126,6 @@ The original API tests remain in the separate `cramberry_api_tests` executable.
 - Email and SMS reminders are stored in the in-app inbox and logged. Delivering them needs a provider plugged into `InboxGateway`.
 - Reminder de-duplication is held in memory, so restarting the server can resend a reminder that is still inside its window.
 - Time zones are fixed UTC offsets, with no daylight-saving rules.
-- Shared schedule views fetch the owner's latest schedule on each API request. Push-based live refresh in a frontend client is not implemented.
-- MFA (FR-5) is not implemented.
-- There is no syllabus parser on the server (UC-3). The frontend's Upload Syllabus page finds dates in pasted text or a `.txt` file in the browser.
+- Shared schedule views fetch current data every five seconds while selected.
+- TOTP MFA is available in Account → Profile; recovery codes are not implemented.
+- Syllabus parsing happens in the browser for text, Markdown, and text-based PDF files; scanned PDFs require OCR first.

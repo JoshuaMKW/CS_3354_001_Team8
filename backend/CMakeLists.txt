@@ -1,6 +1,10 @@
 cmake_minimum_required(VERSION 3.20)
 project(CramberryBackend LANGUAGES CXX)
 
+if(WIN32)
+    add_compile_definitions(NOMINMAX WIN32_LEAN_AND_MEAN)
+endif()
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
@@ -52,6 +56,10 @@ add_executable(cramberry_tests
     tests/test_jo_schedule.cpp
 )
 target_link_libraries(cramberry_tests PRIVATE cramberry_backend GTest::gmock_main)
+if(MSVC AND MSVC_VERSION LESS 1930)
+    # VS 2019 optimizer crashes on GoogleMock-heavy preference tests.
+    target_compile_options(cramberry_tests PRIVATE /Od)
+endif()
 gtest_discover_tests(cramberry_tests)
 
 # ---------------------------------------------------------------------------
@@ -65,6 +73,9 @@ endif()
 
 if(CRAMBERRY_BUILD_SERVER AND Drogon_FOUND AND OpenSSL_FOUND)
     add_library(cramberry_api
+        agent/LearningRoutes.cpp
+        user/Totp.cpp
+        user/SecurityRoutes.cpp
         agent/AgentController.cpp
         agent/AgentRepository.cpp
         agent/AgentRoutes.cpp
@@ -103,6 +114,7 @@ if(CRAMBERRY_BUILD_SERVER AND Drogon_FOUND AND OpenSSL_FOUND)
     target_link_libraries(cramberry_server PRIVATE cramberry_api)
 
     add_executable(cramberry_api_tests
+        tests/test_totp.cpp
         tests/test_api_support.cpp
         tests/test_local_planner.cpp
         tests/test_repositories.cpp

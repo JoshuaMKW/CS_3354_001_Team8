@@ -9,6 +9,10 @@ namespace cramberry {
 
 // One block on a student's accepted study schedule.
 struct StudyBlock {
+    StudyBlock() = default;
+    // Explicit construction avoids a VS 2019 C++20 nested-aggregate compiler crash.
+    StudyBlock(std::string blockTitle, std::string taskId, TimeRange range)
+        : title(std::move(blockTitle)), assignmentId(std::move(taskId)), time(range) {}
     std::string title;
     std::string assignmentId;
     TimeRange time;

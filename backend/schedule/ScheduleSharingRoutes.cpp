@@ -62,8 +62,8 @@ void registerScheduleSharingRoutes(drogon::HttpAppFramework& app,
 
     app.registerHandler(
         "/api/schedule/shares/{shareId}",
-        guard([&sharing](const http::HttpRequestPtr& req, const std::string& ownerId) {
-            const auto result = sharing.revoke(ownerId, req->getParameter("shareId"));
+        guard.withId([&sharing](const http::HttpRequestPtr&, const std::string& ownerId, const std::string& shareId) {
+            const auto result = sharing.revoke(ownerId, shareId);
             if (!result) return http::error(result.error());
             return http::noContent();
         }),
@@ -80,8 +80,8 @@ void registerScheduleSharingRoutes(drogon::HttpAppFramework& app,
 
     app.registerHandler(
         "/api/schedule/shared-with-me/{shareId}",
-        guard([&sharing](const http::HttpRequestPtr& req, const std::string& recipientId) {
-            const auto result = sharing.viewShared(recipientId, req->getParameter("shareId"));
+        guard.withId([&sharing](const http::HttpRequestPtr&, const std::string& recipientId, const std::string& shareId) {
+            const auto result = sharing.viewShared(recipientId, shareId);
             if (!result) return http::error(result.error());
             Json::Value response = shareJson(result.value().share, false);
             response["blocks"] = Json::arrayValue;

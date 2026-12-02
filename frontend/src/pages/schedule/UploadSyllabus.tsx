@@ -45,15 +45,33 @@ export default function UploadSyllabus() {
     api.listCourses().then(setCourses, (e) => setTopError(errorMessage(e)));
   }, []);
 
-  function onFile(e: ChangeEvent<HTMLInputElement>) {
+  async function onFile(e: ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
     e.target.value = '';
     setFileError(null);
     if (!f) return;
-    if (/\.(pdf|docx?|rtf|odt|pages)$/i.test(f.name)) {
-      setFileError(`${f.name} is a PDF or Word file. Those aren't supported yet: copy the text out of it and paste it below.`);
+    if (/\.pdf$/i.test(f.name)) {
+      if(f.size>10_000_000){setFileError('Choose a PDF under 10 MB.');return;}
+      try {
+        const pdfjs=await import('pdfjs-dist');
+        const worker=await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
+        pdfjs.GlobalWorkerOptions.workerSrc=worker.default;
+        const doc=await pdfjs.getDocument({data:await f.arrayBuffer(),isEvalSupported:false}).promise;
+        try {
+          if(doc.numPages>100)throw new Error('Choose a syllabus with no more than 100 pages.');
+          const pages=[];
+          for(let i=1;i<=doc.numPages;i++) {
+            const content=await (await doc.getPage(i)).getTextContent();
+            pages.push(content.items.map(item=>'str' in item?item.str+(item.hasEOL?'\n':' '):'').join(''));
+          }
+          const extracted=pages.join('\n');
+          if(!extracted.trim())throw new Error('This PDF contains scanned images. Paste an OCR text version instead.');
+          setText(extracted);setFileName(f.name);
+        } finally {await doc.destroy();}
+      } catch(err){setFileError(err instanceof Error?err.message:'Could not read PDF.');}
       return;
     }
+    if (/\.(docx?|rtf|odt|pages)$/i.test(f.name)) {setFileError('Export this document to PDF or text first.');return;}
     if (f.size > 1_000_000) {
       setFileError('That file is over 1 MB. Paste just the schedule part of the syllabus instead.');
       return;
@@ -186,8 +204,7 @@ export default function UploadSyllabus() {
             <span className="req">step 1</span>
           </div>
           <div className="why us-note">
-            Plain text only: a <b>.txt</b> or <b>.md</b> file, or paste the text. PDF and Word files aren't
-            supported yet. Dates are found on this device; nothing is sent until you add the tasks.
+            Upload a text-based <b>PDF</b>, <b>.txt</b> or <b>.md</b> file, or paste text. Dates are found on this device; nothing is sent until you add tasks.
           </div>
 
           <div className="field">
@@ -221,8 +238,8 @@ export default function UploadSyllabus() {
             <span className="us-label">Syllabus file</span>
             <div className="us-file">
               <label className="btn small us-pick">
-                Choose .txt or .md
-                <input type="file" accept=".txt,.md,.markdown,text/plain,text/markdown" onChange={onFile} className="sr-only" />
+                Choose PDF or text
+                <input type="file" accept=".pdf,.txt,.md,.markdown,application/pdf,text/plain,text/markdown" onChange={onFile} className="sr-only" />
               </label>
               <span className="muted">{fileName ?? 'No file chosen'}</span>
             </div>

@@ -1,3 +1,4 @@
+import { SharingPanel } from './SharingPanel';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Layout, PageHead } from '../../components/Layout';
@@ -193,6 +194,7 @@ export default function ViewSchedule() {
             </ul>
           </section>
         )}
+        <SharingPanel />
       </main>
     </Layout>
   );

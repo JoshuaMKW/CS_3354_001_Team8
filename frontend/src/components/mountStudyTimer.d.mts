@@ -1,1 +1,1 @@
-export function mountStudyTimer(container: HTMLElement): () => void;
+export function mountStudyTimer(container: HTMLElement, studentId?: string): () => void;

@@ -12,6 +12,7 @@ export default function Login() {
   const from = (location.state as { from?: string } | null)?.from ?? '/';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -26,7 +27,7 @@ export default function Login() {
     }
     setBusy(true);
     try {
-      await login(email.trim(), password);
+      await login(email.trim(), password, code);
       navigate(from, { replace: true });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Couldn't reach Cramberry. Try again.");
@@ -52,6 +53,7 @@ export default function Login() {
               <input id="login-password" className={`input${error ? ' bad' : ''}`} type="password"
                 autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
             </div>
+            <div className="field"><label htmlFor="login-code">Authenticator code (if enabled)</label><input id="login-code" className="input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={e=>setCode(e.target.value)} /></div>
             {error && <p className="errtext" role="alert">{error}</p>}
             <button className="btn primary" type="submit" disabled={busy}>{busy ? 'Signing in...' : 'Sign in'}</button>
           </form>

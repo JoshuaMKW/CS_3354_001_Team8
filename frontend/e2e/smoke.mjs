@@ -5,14 +5,14 @@
 import { chromium } from 'playwright';
 import { TEST_USER, resetTestUser } from './testUser.mjs';
 
-const BASE = process.env.SMOKE_BASE_URL ?? 'http://localhost:3000';
+const BASE = process.env.SMOKE_BASE_URL ?? 'http://127.0.0.1:3000';
 const results = [];
 const check = (name, ok, detail = '') => {
   results.push({ name, ok });
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`);
 };
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || 'chrome' });
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, timezoneId: 'America/Chicago' });
 const api = async (method, path, body) =>
   page.evaluate(async ([m, p, b]) => {
@@ -78,10 +78,11 @@ try {
   await page.goto(`${BASE}/schedule/edit?block=${encodeURIComponent(`${b.assignmentId}|${b.day}|${b.start}`)}`);
   await page.waitForSelector('.block.selected');
   const rebalance = page.locator('.check input[type="checkbox"]').last();
-  if (await rebalance.isChecked().catch(() => false)) await rebalance.uncheck();
-  await page.fill('#t', 'Smoke essay outline').catch(async () => {
+  if (await rebalance.count() && await rebalance.isChecked()) await rebalance.uncheck();
+  if (await page.locator('#t').count()) await page.fill('#t', 'Smoke essay outline');
+  else {
     await page.locator('aside input.input').first().fill('Smoke essay outline');
-  });
+  }
   await page.click('button:has-text("Save changes")');
   await page.waitForFunction(() => !document.body.innerText.includes('Saving'), null, { timeout: 30000 });
   const after = await api('GET', '/api/schedule');
@@ -90,9 +91,16 @@ try {
   // AI Assistant
   await page.goto(`${BASE}/assistant`);
   await page.fill('textarea[placeholder="Ask Cramberry anything..."]', 'What should I work on first?');
+  const chatResponse = page.waitForResponse(r => r.url().endsWith('/api/agent/chat'), { timeout: 90000 });
   await page.keyboard.press('Enter');
+  const chat = await chatResponse;
   await page.waitForFunction(() => document.querySelectorAll('.ai-main').length && !document.body.innerText.includes('Thinking'), null, { timeout: 30000 });
-  check('AI Assistant answers', (await page.textContent('.ai-main'))?.includes('Cramberry'));
+  if (process.env.SMOKE_LIVE_AI === '1') {
+    const body = await chat.json();
+    check('AI Assistant returns a real answer', chat.status() === 200 && typeof body.reply === 'string' && body.reply.length > 0);
+  } else {
+    check('AI Assistant reports unconfigured service', chat.status() === 503 && (await page.textContent('.ai-main'))?.includes("isn't set up"));
+  }
 
   // Account pages render
   for (const [path, text] of [['/account', 'Account Info'], ['/account/edit', 'Time zone'], ['/account/notifications', 'Inbox']]) {

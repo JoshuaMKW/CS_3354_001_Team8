@@ -14,7 +14,7 @@ export interface AuthState {
    * The token is kept; RequireAuth shows it with a Retry button.
    */
   error: string | null;
-  login(email: string, password: string): Promise<Student>;
+  login(email: string, password: string, code?: string): Promise<Student>;
   /** utcOffsetMinutes defaults to the browser's offset. */
   register(input: { name: string; email: string; password: string; utcOffsetMinutes?: number }): Promise<Student>;
   logout(): Promise<void>;
@@ -100,8 +100,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       student,
       loading,
       error,
-      async login(email, password) {
-        const r = await api.login({ email, password });
+      async login(email, password, code) {
+        const r = await api.login({ email, password, code });
         setError(null);
         setStudent(r.student);
         return r.student;

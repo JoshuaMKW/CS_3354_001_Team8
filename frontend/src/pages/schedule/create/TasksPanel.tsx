@@ -1,4 +1,4 @@
-import { forwardRef, useState, type FormEvent } from 'react';
+import { forwardRef, useState, useEffect, type FormEvent } from 'react';
 import * as api from '../../../api/client';
 import type { Course, CreateTaskRequest, Priority, Task, TaskType } from '../../../api/types';
 import { formatDuration } from '../../../lib/time';
@@ -60,11 +60,18 @@ export const TasksPanel = forwardRef<HTMLInputElement, Props>(function TasksPane
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [rowError, setRowError] = useState<{ id: string; msg: string } | null>(null);
   const cmap = courseMap(courses);
+  const [parentId,setParentId]=useState<string|null>(null);
+  const [links,setLinks]=useState<Record<string,string>>({});
+  const [estimating,setEstimating]=useState(false);
+  useEffect(()=>{api.request<Record<string,string>>('GET','/api/task-links').then(setLinks).catch(()=>{});},[tasks]);
+  async function estimate(){setEstimating(true);setErrors({});try{const v=await api.request<{minutes:number;reason:string}>('POST','/api/agent/estimate',{body:{title:form.title,notes:form.notes}});setForm(f=>({...f,est:String(v.minutes)}));setSaved(v.reason);}catch(e){setErrors({est:errorMessage(e)})}finally{setEstimating(false)}}
+
 
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setForm((f) => ({ ...f, [k]: v }));
 
   function startEdit(t: Task) {
     const { date, time } = toLocalInputs(t.dueAt, offset);
+    setParentId(null);
     setEditingId(t.id);
     setForm({
       title: t.title,
@@ -83,6 +90,7 @@ export const TasksPanel = forwardRef<HTMLInputElement, Props>(function TasksPane
 
   function reset() {
     setEditingId(null);
+    setParentId(null);
     setForm(blank);
     setErrors({});
   }
@@ -110,6 +118,7 @@ export const TasksPanel = forwardRef<HTMLInputElement, Props>(function TasksPane
     setSaving(true);
     try {
       if (editingId) await api.updateTask(editingId, body);
+      else if(parentId)await api.request('POST','/api/tasks/'+parentId+'/subtasks',{body});
       else await api.createTask(body);
       setSaved(editingId ? `Saved "${body.title}".` : `Added "${body.title}". Cramberry will re-plan your week.`);
       reset();
@@ -141,7 +150,7 @@ export const TasksPanel = forwardRef<HTMLInputElement, Props>(function TasksPane
   return (
     <section className="panel" aria-label="Tasks">
       <div className="rowhead">
-        <h2>{editingId ? 'Edit task' : 'Add a task'}</h2>
+        <h2>{editingId ? 'Edit task' : parentId?'Add a subtask':'Add a task'}</h2>
       </div>
       <form className="cs-task-form" onSubmit={(e) => void submit(e)} noValidate>
         <div className="field">
@@ -208,7 +217,7 @@ export const TasksPanel = forwardRef<HTMLInputElement, Props>(function TasksPane
               aria-describedby={errors.est ? 'cs-e-est' : undefined}
               onChange={(e) => set('est', e.target.value)}
             />
-            {err('est', 'cs-e-est')}
+            {err('est', 'cs-e-est')}<button type="button" className="btn small" disabled={estimating||!form.title.trim()} onClick={()=>void estimate()}>{estimating?'Estimating...':'Estimate with AI'}</button>
           </div>
         </div>
         <div className="pair">
@@ -247,7 +256,7 @@ export const TasksPanel = forwardRef<HTMLInputElement, Props>(function TasksPane
           {tasks.map((t) => (
             <li key={t.id} className={editingId === t.id ? 'cs-editing' : undefined}>
               <span className="cs-task-main">
-                <strong>{t.title}</strong>
+                <strong>{t.title}</strong>{links[t.id]&&<small>Part of {tasks.find(p=>p.id===links[t.id])?.title}</small>}
                 <span className="muted">
                   {[
                     t.courseId ? courseLabel(cmap.get(t.courseId)) : '',
@@ -272,6 +281,7 @@ export const TasksPanel = forwardRef<HTMLInputElement, Props>(function TasksPane
               ) : (
                 <span className="cs-row-actions">
                   <button type="button" className="linkish" onClick={() => startEdit(t)}>Edit</button>
+                  <button type="button" className="linkish" onClick={()=>{startEdit(t);setEditingId(null);setParentId(t.id);setForm(f=>({...f,title:'',notes:'',est:'30'}));setSaved('Subtasks have independent effort. Adjust the parent estimate to avoid double-counting.')}}>Add subtask</button>
                   <button type="button" className="linkish" onClick={() => setConfirmDelete(t.id)}>Delete</button>
                 </span>
               )}

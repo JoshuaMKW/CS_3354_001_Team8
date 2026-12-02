@@ -66,7 +66,11 @@ std::vector<Assignment> plannerAssignments(const std::vector<Task>& tasks, const
     std::vector<Task> planned;
     for (const auto& task : tasks) {
         if (task.status == TaskStatus::Completed) continue;
-        if (task.dueAt >= now + 7 * kMinutesPerDay) continue;
+        // Include the whole seventh calendar day in the student's local time.
+        const auto localNow = now + week.utcOffsetMinutes;
+        const auto endOfHorizon = localNow - localNow % kMinutesPerDay
+                                + 8 * kMinutesPerDay - week.utcOffsetMinutes;
+        if (task.dueAt >= endOfHorizon) continue;
         planned.push_back(task);
     }
     return toAssignments(planned, week, now);

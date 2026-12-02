@@ -16,31 +16,18 @@ import {
   parseMinutes,
   planFromPrefs,
   rangesFromPlan,
-  readExtras,
   readLabels,
   removeGroup,
   studyMinutes,
   validate,
-  writeExtras,
   writeLabels,
   type Plan,
-  type PlannerExtras,
   type Tool,
 } from './settingsModel';
 import './StudySettings.css';
 
-const DEVICE_ONLY = 'Saved on this device only. Cramberry does not use this when planning yet.';
-
 const MAX_PER_DAY_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8].map((h) => h * 60);
 const SESSION_OPTIONS = [30, 45, 60, 90, 120];
-const FINISH_EARLY_OPTIONS: Array<[number, string]> = [
-  [0, 'On the day it’s due'],
-  [1, '1 day before it\'s due'],
-  [2, '2 days before it\'s due'],
-  [3, '3 days before it\'s due'],
-  [7, '1 week before it\'s due'],
-];
-
 const TOOLS: Array<{ tool: Tool; label: string; className: string }> = [
   { tool: 'study', label: 'Study hours', className: 'tool swatch-study' },
   { tool: 'personal', label: 'Personal time', className: 'tool swatch-personal' },
@@ -61,7 +48,6 @@ interface Baseline {
   maxPerDay: number;
   sessionMinutes: number;
   breakText: string;
-  extras: PlannerExtras;
 }
 
 type Status =
@@ -76,7 +62,6 @@ function baselineFrom(prefs: Preferences, studentId: string): Baseline {
     maxPerDay: prefs.maxStudyMinutesPerDay,
     sessionMinutes: prefs.sessionMinutes,
     breakText: minLabel(prefs.breakMinutes),
-    extras: readExtras(studentId),
   };
 }
 
@@ -90,7 +75,6 @@ export default function StudySettings() {
   const [maxPerDay, setMaxPerDay] = useState(180);
   const [sessionMinutes, setSessionMinutes] = useState(60);
   const [breakText, setBreakText] = useState('15 min');
-  const [extras, setExtras] = useState<PlannerExtras>(() => readExtras(studentId));
   const [tool, setTool] = useState<Tool>('study');
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState<Status>(null);
@@ -102,7 +86,6 @@ export default function StudySettings() {
     setMaxPerDay(b.maxPerDay);
     setSessionMinutes(b.sessionMinutes);
     setBreakText(b.breakText);
-    setExtras(b.extras);
   }, []);
 
   useEffect(() => {
@@ -141,7 +124,6 @@ export default function StudySettings() {
     try {
       const r = await savePreferences(body);
       writeLabels(studentId, labelsFromPlan(plan));
-      writeExtras(studentId, extras);
       reset(baselineFrom(r.preferences, studentId));
       setStatus({ kind: 'saved' });
     } catch (e) {
@@ -159,7 +141,7 @@ export default function StudySettings() {
   }
 
   function cancel() {
-    if (baseline) reset({ ...baseline, extras: readExtras(studentId) });
+    if (baseline) reset(baseline);
     setStatus(null);
     setAdding(false);
   }
@@ -207,13 +189,7 @@ export default function StudySettings() {
           </div>
           <AvailabilityGrid plan={plan} tool={tool} onPaint={(day, hour, t) => updatePlan((p) => ({ ...p, [day]: paintHour(p[day], hour, t) }))} />
           <p className="total">{totalText} Cramberry never schedules over personal time.</p>
-          <Check
-            checked={extras.googleCalendarBusy}
-            onChange={(on) => { edited(); setExtras({ ...extras, googleCalendarBusy: on }); }}
-            title={DEVICE_ONLY}
-          >
-            Treat my Google Calendar events as busy (optional)
-          </Check>
+
         </section>
 
         <div className="stack">
@@ -260,31 +236,6 @@ export default function StudySettings() {
               />
               {v.breakError && <p id="ss-break-err" className="errtext">{v.breakError}</p>}
             </div>
-          </section>
-
-          <section className="panel" aria-label="Deadlines">
-            <div className="rowhead"><h2>Deadlines</h2></div>
-            <div className="field" title={DEVICE_ONLY}>
-              <label htmlFor="ss-early">Finish work this early</label>
-              <select
-                id="ss-early"
-                className="input"
-                value={extras.finishEarlyDays}
-                onChange={(e) => { edited(); setExtras({ ...extras, finishEarlyDays: Number(e.target.value) }); }}
-              >
-                {(FINISH_EARLY_OPTIONS.some(([d]) => d === extras.finishEarlyDays)
-                  ? FINISH_EARLY_OPTIONS
-                  : [...FINISH_EARLY_OPTIONS, [extras.finishEarlyDays, `${extras.finishEarlyDays} days before it's due`] as [number, string]]
-                ).map(([d, text]) => <option key={d} value={d}>{text}</option>)}
-              </select>
-            </div>
-            <Check
-              checked={extras.harderCoursesEarlier}
-              onChange={(on) => { edited(); setExtras({ ...extras, harderCoursesEarlier: on }); }}
-              title={DEVICE_ONLY}
-            >
-              Put harder courses earlier in the day
-            </Check>
           </section>
 
           <section className="panel" aria-label="Personal time">

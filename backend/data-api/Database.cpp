@@ -27,6 +27,7 @@ constexpr std::array kSchema = {
         token_hash TEXT PRIMARY KEY,
         student_id TEXT NOT NULL REFERENCES students(id) ON DELETE CASCADE,
         expires_at BIGINT NOT NULL))",
+    R"(CREATE TABLE IF NOT EXISTS mfa (student_id TEXT PRIMARY KEY REFERENCES students(id) ON DELETE CASCADE, secret TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 0, last_step BIGINT NOT NULL DEFAULT -1))",
     R"(CREATE TABLE IF NOT EXISTS courses (
         id TEXT PRIMARY KEY,
         student_id TEXT NOT NULL REFERENCES students(id) ON DELETE CASCADE,
@@ -46,6 +47,7 @@ constexpr std::array kSchema = {
         completed_at BIGINT NOT NULL DEFAULT 0,
         notes TEXT NOT NULL DEFAULT '',
         created_at BIGINT NOT NULL))",
+    R"(CREATE TABLE IF NOT EXISTS task_links(student_id TEXT NOT NULL REFERENCES students(id) ON DELETE CASCADE, child_id TEXT PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE, parent_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE))",
     R"(CREATE INDEX IF NOT EXISTS tasks_student_due ON tasks (student_id, due_at))",
     R"(CREATE TABLE IF NOT EXISTS study_preferences (
         student_id TEXT PRIMARY KEY REFERENCES students(id) ON DELETE CASCADE,
@@ -153,6 +155,17 @@ std::shared_ptr<Database> Database::openInMemory() {
 void Database::migrate() const {
     for (const char* statement : kSchema) {
         exec(statement);
+    }
+    if (kind_ == Kind::Postgres) {
+        // This application authenticates through its own server. Public Data API
+        // roles must never access its password hashes, sessions or student records.
+        for (const char* table : {"students","sessions","courses","tasks","study_preferences","notification_settings","study_blocks","schedule_shares","notifications","generation_runs","mfa","task_links"}) {
+            exec(std::string("ALTER TABLE ") + table + " ENABLE ROW LEVEL SECURITY");
+            for (const char* role : {"anon","authenticated"}) {
+                if (!exec("SELECT 1 FROM pg_roles WHERE rolname=$1",std::string(role)).empty())
+                    exec(std::string("REVOKE ALL ON TABLE ")+table+" FROM "+role);
+            }
+        }
     }
 }
 

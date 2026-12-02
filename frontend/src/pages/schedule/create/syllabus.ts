@@ -199,12 +199,12 @@ function cleanTitle(line: string, removed: string[]): string {
   return t;
 }
 
-export function extractDeadlines(text: string, today: Date = new Date()): DraftDeadline[] {
+export function extractDeadlines(text: string, today: Date = new Date(), includeDateOnly = false): DraftDeadline[] {
   const out: DraftDeadline[] = [];
   const lines = text.split(/\r?\n/);
   lines.forEach((raw, i) => {
     const line = raw.trim();
-    if (!line || !KEYWORD.test(line)) return;
+    if (!line || (!KEYWORD.test(line) && !includeDateOnly)) return;
     const date = findDate(line, today);
     if (!date) return;
     const time = findTime(line.replace(date.text, ' '));

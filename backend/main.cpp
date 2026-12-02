@@ -21,6 +21,9 @@
 #include <iostream>
 #include <memory>
 #include <string>
+#include <mutex>
+#include <unordered_map>
+#include <ctime>
 
 #include "agent/AgentController.h"
 #include "agent/AgentRepository.h"
@@ -49,6 +52,8 @@
 #include "user/UserController.h"
 #include "user/UserRepository.h"
 #include "user/UserRoutes.h"
+#include "user/SecurityRoutes.h"
+#include "agent/LearningRoutes.h"
 
 namespace {
 
@@ -160,16 +165,91 @@ int main() {
         SettingsController settingsController(settings, schedules, regenerator);
         NotificationController notificationController(notificationSettings);
         ScheduleController scheduleController(schedules, settings, tasks, users);
-        InboxGateway inboxGateway(inbox);
+        const auto brevoKey = env("BREVO_API_KEY");
+        const auto emailFrom = env("EMAIL_FROM");
+        const auto emailFromName = env("EMAIL_FROM_NAME", "Cramberry");
+        const auto smsSender = env("BREVO_SMS_SENDER");
+        trantor::EventLoopThread deliveryLoop("brevo");
+        deliveryLoop.run();
+        auto brevo = drogon::HttpClient::newHttpClient(
+            "https://api.brevo.com", deliveryLoop.getLoop());
+        InboxGateway inboxGateway(inbox, [&](const OutgoingMessage& message) {
+            const bool isEmail = message.channel == Channel::Email;
+            if (brevoKey.empty() || (isEmail ? emailFrom.empty() : smsSender.empty())) {
+                LOG_INFO << "Brevo sender is not configured for this reminder channel";
+                return;
+            }
+
+            Json::Value payload;
+            if (isEmail) {
+                const auto student = users.findById(message.studentId);
+                if (!student || student->email.empty()) return;
+                payload["sender"]["email"] = emailFrom;
+                payload["sender"]["name"] = emailFromName;
+                payload["to"][0]["email"] = student->email;
+                payload["subject"] = message.subject;
+                payload["textContent"] = message.body;
+            } else {
+                const auto preferences = notificationSettings.find(message.studentId);
+                if (!preferences || preferences->phoneNumber.empty()) return;
+                const auto& phone = preferences->phoneNumber;
+                std::string recipient;
+                for (const char ch : phone) {
+                    if (ch >= '0' && ch <= '9') recipient += ch;
+                }
+                if (phone.front() != '+' || recipient.size() < 8 || recipient.size() > 15) {
+                    LOG_WARN << "SMS reminder requires a phone number with a country code";
+                    return;
+                }
+                payload["recipient"] = recipient;
+                payload["sender"] = smsSender;
+                payload["content"] = message.body;
+            }
+
+            auto request = drogon::HttpRequest::newHttpJsonRequest(payload);
+            request->setMethod(drogon::Post);
+            request->setPath(isEmail ? "/v3/smtp/email" : "/v3/transactionalSMS/send");
+            request->addHeader("api-key", brevoKey);
+            brevo->sendRequest(request, [isEmail](drogon::ReqResult result,
+                                                const drogon::HttpResponsePtr& response) {
+                const char* channel = isEmail ? "email" : "SMS";
+                if (result != drogon::ReqResult::Ok || !response) {
+                    LOG_WARN << "Brevo " << channel << " request failed";
+                } else if (response->statusCode() != drogon::k201Created) {
+                    LOG_WARN << "Brevo " << channel << " rejected the reminder (HTTP "
+                             << static_cast<int>(response->statusCode()) << ")";
+                } else {
+                    LOG_INFO << "Brevo accepted the " << channel << " reminder";
+                }
+            }, 15.0);
+        });
         ScheduleSharingController scheduleSharing(scheduleShares, schedules, users, inboxGateway);
 
         // ---- routes ----
         auto& app = drogon::app();
+        // Bound credential attempts per network peer, including MFA. No passwords or tokens are logged.
+        app.registerPreRoutingAdvice([](const drogon::HttpRequestPtr& req, drogon::AdviceCallback&& stop, drogon::AdviceChainCallback&& next) {
+            if (req->method()!=drogon::Post || (req->path()!="/api/auth/login" && req->path()!="/api/auth/register" && req->path()!="/api/mfa/enable")) { next(); return; }
+            static std::mutex lock;
+            static std::unordered_map<std::string,std::pair<std::time_t,int>> attempts;
+            const auto now=std::time(nullptr);
+            bool blocked=false;
+            { std::lock_guard guard(lock);
+              for(auto it=attempts.begin();it!=attempts.end();) {if(now-it->second.first>=60) it=attempts.erase(it);else ++it;}
+              auto& entry=attempts[req->peerAddr().toIp()];if(!entry.first)entry.first=now;
+              blocked=++entry.second>30;
+            }
+            if(blocked){auto r=http::error(drogon::k429TooManyRequests,"Too many sign-in attempts. Try again in one minute.");r->addHeader("Retry-After","60");stop(r);return;}
+            next();
+        });
+
         const bool autoReplan = env("CRAMBERRY_AUTO_REPLAN", "1") == "1";
         registerUserRoutes(app, userController, guard, slowWork);
+        registerSecurityRoutes(app, *db, guard);
         registerTaskRoutes(app, taskController, guard,
                            autoReplan ? TasksChanged([&regenerator](const std::string& id) { return regenerator.request(id); })
                                       : TasksChanged{});
+        registerLearningRoutes(app, *db, guard, taskController, gemini.get(), autoReplan ? TasksChanged([&regenerator](const std::string& id) { return regenerator.request(id); }) : TasksChanged{});
         registerScheduleRoutes(app, scheduleController, guard);
         registerScheduleSharingRoutes(app, scheduleSharing, guard);
         registerAgentRoutes(app, agent, regenerator, guard);

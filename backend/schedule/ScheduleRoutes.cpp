@@ -43,6 +43,25 @@ void registerScheduleRoutes(drogon::HttpAppFramework& app, ScheduleController& s
         "/api/schedule/blocks",
         guard([&schedule](const http::HttpRequestPtr& req, const std::string& studentId) {
             const auto body = http::body(req);
+            if (!body || !(*body)["assignmentId"].isString()) return http::badBody();
+            std::string error;
+            const auto time = json::timeRangeFromJson(*body, error);
+            if (!time) return http::error(drogon::k400BadRequest, error);
+            const auto now = json::nowMinutes();
+            const auto updated = schedule.addBlock(studentId, {(*body)["assignmentId"].asString(), *time}, now);
+            if (!updated) return http::error(updated.error());
+            const auto week = schedule.week(studentId, now);
+            if (!week) return http::error(week.error());
+            Json::Value result;
+            result["blocks"] = blocksJson(updated.value(), week.value());
+            return http::json(result, drogon::k201Created);
+        }),
+        {drogon::Post});
+
+    app.registerHandler(
+        "/api/schedule/blocks",
+        guard([&schedule](const http::HttpRequestPtr& req, const std::string& studentId) {
+            const auto body = http::body(req);
             if (!body) return http::badBody();
             BlockMove move;
             std::string error;

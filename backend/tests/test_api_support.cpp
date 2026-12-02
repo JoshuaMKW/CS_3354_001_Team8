@@ -228,7 +228,7 @@ TEST_F(AgentTest, SaysSoWhenNoStudyHoursAreLeftThisWeek) {
     addTask(alice, "Essay", kNow + 6 * kDay, 60);
     const auto plan = agent.generate(alice, std::nullopt, kNow + 5 * kDay);  // Saturday
     ASSERT_FALSE(plan.ok());
-    EXPECT_THAT(plan.error().message, HasSubstr("None of your study hours are left this week"));
+    EXPECT_THAT(plan.error().message, HasSubstr("Add future study hours under When can you study?"));
 }
 
 TEST_F(AgentTest, FallsBackToLocalPlannerWhenGeminiBreaksTheRules) {

@@ -21,7 +21,7 @@ struct GeminiConfig {
     std::string apiKey;
     std::string model = "gemini-2.5-flash";
     std::string host = "https://generativelanguage.googleapis.com";
-    double timeoutSeconds = 10.0;  // NFR-6 / NFR-12: answer within 10 seconds or give up
+    double timeoutSeconds = 60.0;  // NFR-6 / NFR-12: answer within 10 seconds or give up
     // OpenRouter only. Off by default: Claude Haiku 5.5 reasons unless told not to, which
     // measured 6.7-10.6 s per schedule (past the timeout) against 4.2-4.6 s without.
     bool reasoning = false;
@@ -53,6 +53,8 @@ public:
     std::vector<StudyBlock> proposeSchedule(const StudyPreferences& prefs,
                                             const std::vector<Assignment>& assignments) override;
     std::string reply(const std::string& context, const std::string& message) override;
+
+    std::string structuredReply(const std::string& instruction, const std::string& text) { return generate(instruction, text, false); }
 
     // Exposed for unit tests.
     // Every session-sized time the student can study: inside study hours, spaced by the

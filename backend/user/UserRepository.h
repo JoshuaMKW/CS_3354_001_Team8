@@ -20,6 +20,7 @@ public:
                        Timestamp expiresAt) override;
     std::optional<std::string> findSession(const std::string& tokenHash, Timestamp now) const override;
     void deleteSession(const std::string& tokenHash) override;
+    bool verifySecondFactor(const std::string& studentId, const std::string& code) override;
 
 private:
     const data::Database& db_;

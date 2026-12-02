@@ -72,7 +72,7 @@ void registerUserRoutes(drogon::HttpAppFramework& app, UserController& users,
                     const auto body = http::body(req);
                     if (!body) return http::badBody();
                     const auto outcome = users.login(text(*body, "email"), text(*body, "password"),
-                                                     json::nowMinutes());
+                                                     json::nowMinutes(), text(*body, "code"));
                     return http::respond(outcome, [](const SignedIn& s) { return toJson(s); });
                 }),
         {Post});

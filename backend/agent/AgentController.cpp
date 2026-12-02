@@ -77,7 +77,7 @@ Outcome<GeneratedPlan> AgentController::generate(const std::string& studentId,
     const StudyPreferences remaining = remainingStudyHours(*prefs, week, now);
     if (remaining.studyHours.empty()) {
         return Error{ErrorCode::Unprocessable,
-                     "None of your study hours are left this week. Add more study hours or try again on Monday.",
+                     "No available study hours remain this week. Add future study hours under When can you study? and try again.",
                      {}};
     }
 
@@ -88,7 +88,22 @@ Outcome<GeneratedPlan> AgentController::generate(const std::string& studentId,
         const auto result = service.generate({studentId, remaining, assignments, onlyDay});
         runs_.record({crypto::newId(), studentId, now, engine, result.ok,
                       static_cast<int>(result.schedule.size()), result.errors});
-        if (result.ok) return GeneratedPlan{engine, result.schedule, {}};
+        if (result.ok) {
+            GeneratedPlan plan{engine, result.schedule, {}};
+            if (!onlyDay && engine != "local") {
+                for (const auto& assignment : assignments) {
+                    int plannedMinutes = 0;
+                    for (const auto& block : result.schedule) {
+                        if (block.assignmentId == assignment.id) plannedMinutes += block.time.length();
+                    }
+                    if (plannedMinutes < assignment.estimatedMinutes) {
+                        plan.warnings.push_back("This is a partial schedule. Add more study hours before your deadlines or adjust your study estimates to fit the remaining work.");
+                        break;
+                    }
+                }
+            }
+            return plan;
+        }
         for (const auto& e : result.errors) warnings.push_back(engine + ": " + e);
         return std::nullopt;
     };
@@ -107,6 +122,9 @@ Outcome<GeneratedPlan> AgentController::generate(const std::string& studentId,
                      "Couldn't fit your tasks into your study hours. Try adding study hours, "
                      "raising the daily maximum or shortening estimates.",
                      warnings};
+    }
+    if (!planner.shortfalls().empty()) {
+        warnings.push_back("This is a partial schedule. Add more study hours before your deadlines or adjust your study estimates to fit the remaining work.");
     }
     plan->warnings = std::move(warnings);
     return std::move(*plan);

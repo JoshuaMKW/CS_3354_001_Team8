@@ -1,3 +1,4 @@
+import { SecurityPanel } from './SecurityPanel';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { SignOutButton } from '../../components/Layout';
@@ -155,6 +156,7 @@ export default function Profile() {
           </form>
         )}
       </section>
+      <SecurityPanel />
     </AccountShell>
   );
 }

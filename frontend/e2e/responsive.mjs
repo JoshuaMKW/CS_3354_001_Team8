@@ -123,7 +123,7 @@ async function touchDrag(cdp, from, to, steps = 10) {
 
 const results = [];
 const extra = [];
-const browser = await chromium.launch();
+const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || 'chrome' });
 
 try {
   const blocks = await seed();
@@ -239,7 +239,8 @@ try {
   const geo = await cal.evaluate((el, [fromIdx, toI]) => {
     const colW = (el.scrollWidth - 54) / 7;
     const mid = 54 + ((fromIdx + toI) / 2 + 0.5) * colW;
-    el.scrollLeft = Math.max(0, mid - el.clientWidth / 2);
+    // Early-week blocks already fit at the left edge. Scroll a little there too.
+    el.scrollLeft = Math.max(16, mid - el.clientWidth / 2);
     return { colW, scrollLeft: el.scrollLeft, canScroll: el.scrollWidth > el.clientWidth };
   }, [from, toIdx]);
   await page.waitForTimeout(100);
@@ -260,7 +261,7 @@ try {
   extra.push({
     name: `edit: touch-drag the selected block ${b0.day} -> ${DAYS[toIdx]} while the calendar is scrolled`,
     ok: geo.canScroll && geo.scrollLeft > 0 && moved,
-    detail: `scrollLeft ${Math.round(geo.scrollLeft)}, column ${Math.round(geo.colW)}px${alertText ? `; alert: ${alertText.slice(0, 120)}` : ''}`,
+    detail: `scrollLeft ${Math.round(geo.scrollLeft)}, column ${Math.round(geo.colW)}px, move ${moved ? 'saved' : 'not observed'}${alertText ? `; alert: ${alertText.slice(0, 120)}` : ''}`,
   });
   await page.screenshot({ path: join(outDir, 'schedule-edit-375-after-drag.png'), fullPage: true });
   await ctx.close();

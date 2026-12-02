@@ -5,6 +5,7 @@
 
 #include "common/Json.h"
 #include "schedule/NKScheduleEditor.h"
+#include "schedule/NKScheduleRules.h"
 #include "user/Crypto.h"
 
 namespace cramberry {
@@ -108,6 +109,40 @@ Outcome<std::vector<StudyBlock>> ScheduleController::removeBlock(const std::stri
         return notFound("That block isn't on your schedule");
     }
     std::erase_if(blocks, matches);
+    schedules_.replace(studentId, blocks);
+    return blocks;
+}
+
+Outcome<std::vector<StudyBlock>> ScheduleController::addBlock(
+    const std::string& studentId, const BlockRef& block, Timestamp now) {
+    const auto prefs = settings_.find(studentId);
+    if (!prefs) return Error{ErrorCode::Unprocessable, "Set your study preferences first", {}};
+    const auto currentWeek = week(studentId, now);
+    if (!currentWeek) return currentWeek.error();
+    const auto tasks = tasks_.listTasks(studentId, {});
+    const auto target = std::find_if(tasks.begin(), tasks.end(), [&](const Task& task) {
+        return task.id == block.assignmentId && task.status != TaskStatus::Completed;
+    });
+    if (target == tasks.end()) return notFound("No unfinished task matches that study block");
+    const auto start = currentWeek.value().toUtc(block.time.day, block.time.start);
+    if (start < now || currentWeek.value().toUtc(block.time.day, block.time.end) > target->dueAt) {
+        return Error{ErrorCode::Unprocessable, "Choose a future study time before the task deadline", {}};
+    }
+
+    auto blocks = current(studentId);
+    blocks.emplace_back(target->title, target->id, block.time);
+    auto assignments = toAssignments(tasks, currentWeek.value(), now);
+    for (const auto& item : blocks) {
+        if (std::none_of(assignments.begin(), assignments.end(), [&](const Assignment& assignment) {
+                return assignment.id == item.assignmentId;
+            })) {
+            assignments.push_back({item.assignmentId, item.title, Day::Sun, kMinutesPerDay, 0});
+        }
+    }
+    auto errors = validateNKSchedule(blocks, *prefs, assignments);
+    if (!errors.empty()) {
+        return Error{ErrorCode::Unprocessable, "That block doesn't fit your study preferences", errors};
+    }
     schedules_.replace(studentId, blocks);
     return blocks;
 }

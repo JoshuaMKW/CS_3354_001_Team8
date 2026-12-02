@@ -32,7 +32,7 @@ public:
     Outcome<SignedIn> registerStudent(const std::string& name, const std::string& email,
                                       const std::string& password, int utcOffsetMinutes,
                                       Timestamp now);
-    Outcome<SignedIn> login(const std::string& email, const std::string& password, Timestamp now);
+    Outcome<SignedIn> login(const std::string& email, const std::string& password, Timestamp now, const std::string& code = "");
     void logout(const std::string& token);
 
     // The student a session token belongs to, if it is valid and not expired.

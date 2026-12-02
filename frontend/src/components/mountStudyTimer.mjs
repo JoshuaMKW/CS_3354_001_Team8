@@ -1,8 +1,19 @@
 import { StudyTimer, formatTime } from '../lib/studyTimer.mjs';
 
 /** Mount the timer in any frontend container. Returns a cleanup function. */
-export function mountStudyTimer(container) {
+export function mountStudyTimer(container, studentId = '') {
   const timer = new StudyTimer();
+  const storageKey = `cramberry.timer.${studentId}`;
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey) || 'null');
+    if (saved && Number.isInteger(saved.durationMs / 60000) && saved.durationMs >= 60000 && saved.durationMs <= 10800000 && Number.isFinite(saved.remainingMs) && saved.remainingMs >= 0 && saved.remainingMs <= saved.durationMs && ['idle', 'running', 'paused', 'finished'].includes(saved.status) && (saved.status !== 'running' || Number.isFinite(saved.deadline))) {
+      Object.assign(timer, saved);
+      timer.tick();
+    }
+  } catch { /* Storage is optional. */ }
+  function persist() {
+    try { localStorage.setItem(storageKey, JSON.stringify({ durationMs: timer.durationMs, remainingMs: timer.remainingMs, deadline: timer.deadline, status: timer.status })); } catch { /* Storage is optional. */ }
+  }
   container.innerHTML = `
     <section class="cb-timer" aria-label="Study timer">
       <h2>Study timer</h2>
@@ -23,6 +34,7 @@ export function mountStudyTimer(container) {
       </div>
     </section>`;
   const input = container.querySelector('input');
+  input.value = String(timer.durationMs / 60000);
   const clock = container.querySelector('[role="timer"]');
   const status = container.querySelector('[role="status"]');
   const error = container.querySelector('[role="alert"]');
@@ -61,9 +73,10 @@ export function mountStudyTimer(container) {
     else if (button.dataset.action === 'pause') timer.pause();
     else if (button.dataset.action === 'reset') { timer.reset(); error.textContent = ''; }
     render();
+    persist();
   }
   container.addEventListener('click', handleClick);
   const interval = setInterval(render, 200);
   render();
-  return () => { clearInterval(interval); container.removeEventListener('click', handleClick); container.replaceChildren(); };
+  return () => { persist(); clearInterval(interval); container.removeEventListener('click', handleClick); container.replaceChildren(); };
 }
