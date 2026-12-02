@@ -74,4 +74,52 @@ inline std::string formatTimestamp(Timestamp t) {
     return buf;
 }
 
+struct LocalDate {
+    int year = 1970;
+    unsigned month = 1;
+    unsigned day = 1;
+
+    bool isValid() const {
+        return std::chrono::year_month_day{std::chrono::year{year}, std::chrono::month{month},
+                                           std::chrono::day{day}}
+            .ok();
+    }
+    bool operator==(const LocalDate&) const = default;
+};
+
+// The student's wall clock: the one place a task's UTC time becomes what the student reads
+// ("Fri Dec 4, 11:59 PM") and a local date and time they typed becomes UTC.
+struct LocalClock {
+    int utcOffsetMinutes = 0;
+
+    // Local date + minutes since local midnight -> UTC.
+    Timestamp toUtc(LocalDate date, int minute) const {
+        return makeTimestamp(date.year, date.month, date.day, 0, 0) + minute - utcOffsetMinutes;
+    }
+    LocalDate dateOf(Timestamp utc) const {
+        using namespace std::chrono;
+        const year_month_day ymd{floor<days>(sys_time<minutes>{minutes{utc + utcOffsetMinutes}})};
+        return {static_cast<int>(ymd.year()), static_cast<unsigned>(ymd.month()),
+                static_cast<unsigned>(ymd.day())};
+    }
+    Day weekdayOf(Timestamp utc) const {
+        using namespace std::chrono;
+        const weekday wd{floor<days>(sys_time<minutes>{minutes{utc + utcOffsetMinutes}})};
+        return static_cast<Day>(wd.iso_encoding() - 1);
+    }
+    int minuteOf(Timestamp utc) const {
+        const Timestamp local = utc + utcOffsetMinutes;
+        return static_cast<int>(((local % kMinutesPerDay) + kMinutesPerDay) % kMinutesPerDay);
+    }
+    // "Fri Dec 4"
+    std::string formatDate(Timestamp utc) const {
+        static const char* const months[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                                             "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+        const LocalDate date = dateOf(utc);
+        return dayName(weekdayOf(utc)) + " " + months[date.month - 1] + " " + std::to_string(date.day);
+    }
+    // "Fri Dec 4, 11:59 PM"
+    std::string format(Timestamp utc) const { return formatDate(utc) + ", " + clock12(minuteOf(utc)); }
+};
+
 }  // namespace cramberry
