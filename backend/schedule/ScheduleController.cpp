@@ -60,16 +60,16 @@ std::vector<StudyBlock> ScheduleController::current(const std::string& studentId
     return schedules_.getActiveStudyItems(studentId);
 }
 
-Outcome<std::vector<StudyBlock>> ScheduleController::moveBlock(const std::string& studentId,
-                                                               const BlockMove& move, Timestamp now) {
-    const auto prefs = planningPreferences(settings_, tasks_, studentId);
+Outcome<ScheduleController::MoveRules> ScheduleController::moveRules(const std::string& studentId,
+                                                                    const std::vector<StudyBlock>& blocks,
+                                                                    Timestamp now) const {
+    auto prefs = planningPreferences(settings_, tasks_, studentId);
     if (!prefs) return Error{ErrorCode::Unprocessable, "Set your study preferences first", {}};
     const auto weekOutcome = week(studentId, now);
     if (!weekOutcome) return weekOutcome.error();
 
     // Validate against the tasks the current blocks were planned for, so tasks added or
     // finished since the last generation don't block a simple move.
-    const auto blocks = schedules_.getActiveStudyItems(studentId);
     std::map<std::string, Task> tasksById;
     for (const auto& t : tasks_.listTasks(studentId, {})) tasksById[t.id] = t;
 
@@ -88,14 +88,54 @@ Outcome<std::vector<StudyBlock>> ScheduleController::moveBlock(const std::string
     }
     auto assignments = toAssignments(planned, weekOutcome.value(), now);
     assignments.insert(assignments.end(), orphans.begin(), orphans.end());
+    return MoveRules{std::move(*prefs), std::move(assignments), weekOutcome.value()};
+}
 
+Outcome<std::vector<StudyBlock>> ScheduleController::moveBlock(const std::string& studentId,
+                                                               const BlockMove& move, Timestamp now) {
+    const auto rules = moveRules(studentId, schedules_.getActiveStudyItems(studentId), now);
+    if (!rules) return rules.error();
     NKScheduleEditor editor(schedules_);
-    const auto result = editor.moveAcceptedBlock(
-        {studentId, move.assignmentId, move.from, move.to, move.title}, *prefs, assignments);
+    const auto result = editor.moveAcceptedBlock({studentId, move.assignmentId, move.from, move.to, move.title},
+                                                 rules.value().prefs, rules.value().assignments);
     if (!result.ok) {
         return Error{ErrorCode::Unprocessable, "That change doesn't fit your study preferences", result.errors};
     }
     return result.schedule;
+}
+
+std::vector<TimeRange> ScheduleController::openTimes(const std::string& studentId, const BlockRef& block,
+                                                     const TimeRange& wanted, Timestamp now,
+                                                     std::size_t count) const {
+    constexpr int kStep = 15;
+    const auto blocks = schedules_.getActiveStudyItems(studentId);
+    const auto rules = moveRules(studentId, blocks, now);
+    if (!rules) return {};
+    const PlanningWeek& week = rules.value().week;
+    const int length = block.time.length();
+
+    std::vector<TimeRange> candidates;
+    for (int d = 0; d < 7; ++d) {
+        for (int start = 0; start + length <= kMinutesPerDay; start += kStep) {
+            const TimeRange to{static_cast<Day>(d), start, start + length};
+            if (to != block.time && week.toUtc(to.day, to.start) > now) candidates.push_back(to);
+        }
+    }
+    const auto distance = [&](const TimeRange& t) {
+        return std::abs(week.toUtc(t.day, t.start) - week.toUtc(wanted.day, wanted.start));
+    };
+    std::stable_sort(candidates.begin(), candidates.end(),
+                     [&](const TimeRange& a, const TimeRange& b) { return distance(a) < distance(b); });
+
+    const NKScheduleEditor editor(schedules_);
+    std::vector<TimeRange> open;
+    for (const auto& to : candidates) {
+        if (open.size() == count) break;
+        if (std::any_of(open.begin(), open.end(), [&](const TimeRange& o) { return o.overlaps(to); })) continue;
+        const NKMoveRequest request{studentId, block.assignmentId, block.time, to, ""};
+        if (editor.previewMove(blocks, request, rules.value().prefs, rules.value().assignments).ok) open.push_back(to);
+    }
+    return open;
 }
 
 Outcome<std::vector<StudyBlock>> ScheduleController::removeBlock(const std::string& studentId,

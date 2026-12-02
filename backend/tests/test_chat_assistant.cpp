@@ -296,6 +296,60 @@ TEST_F(ChatTest, AMoveOntoClassTimeFailsAndTheModelsNextTurnEndsTheRun) {
     EXPECT_TRUE(json["replanTicket"].isNull());
 }
 
+// Without a real time to offer, the model offered "a different time on Friday", so the
+// student's "Yes, do that." had nothing to refer to.
+TEST_F(ChatTest, ARefusedMoveTellsTheModelTheNearestOpenTimes) {
+    ASSERT_TRUE(settings.save(alice, weekdayEvenings()));
+    addCourse("CS 3354", {{{Day::Thu, hm(18), hm(19, 15)}, MeetingKind::Lecture}});
+    const auto essay = addTask(alice, "Essay", kNow + 5 * kDay);
+    schedules.replace(alice, {{"Essay", essay.id, {Day::Mon, hm(16), hm(17)}}});
+    model.script = {act("Moving it.", {call("m1", "move_block", R"({"block":"B1","day":"Thu","start":"18:00"})")}),
+                    say("That's your lecture. Want Thursday at 5:00 PM instead?")};
+
+    const auto run = send("move my essay block to Thursday 6pm");
+    const auto results = model.toolResults(1);
+    ASSERT_THAT(results, SizeIs(1));
+    EXPECT_FALSE(results[0].second["ok"].asBool());
+    const auto open = strings(results[0].second["openTimes"]);
+    ASSERT_THAT(open, SizeIs(3));
+    EXPECT_EQ(open[0], "Thu Nov 26, 5:00 PM-6:00 PM") << "the nearest hour that ends as the lecture starts";
+    EXPECT_THAT(run.steps[1].details, Not(Contains(HasSubstr("5:00 PM")))) << "the student's step shows only why";
+}
+
+TEST_F(ChatTest, OpenTimesAreMovesTheScheduleAccepts) {
+    ASSERT_TRUE(settings.save(alice, weekdayEvenings()));
+    addCourse("CS 3354", {{{Day::Thu, hm(18), hm(19, 15)}, MeetingKind::Lecture}});
+    const auto essay = addTask(alice, "Essay", kNow + 5 * kDay);
+    const auto lab = addTask(alice, "Lab", kNow + 5 * kDay);
+    const TimeRange monday{Day::Mon, hm(16), hm(17)};
+    const std::vector<StudyBlock> blocks = {{"Essay", essay.id, monday}, {"Lab", lab.id, {Day::Thu, hm(16), hm(17)}}};
+    schedules.replace(alice, blocks);
+    const TimeRange lecture{Day::Thu, hm(18), hm(19)};
+
+    const auto open = schedule.openTimes(alice, {essay.id, monday}, lecture, kNow, 3);
+    ASSERT_THAT(open, SizeIs(3));
+    for (const auto& to : open) {
+        EXPECT_EQ(to.length(), 60) << toString(to);
+        EXPECT_TRUE(schedule.moveBlock(alice, {essay.id, monday, to, ""}, kNow).ok()) << toString(to);
+        schedules.replace(alice, blocks);
+    }
+    EXPECT_EQ(open[0], (TimeRange{Day::Thu, hm(19, 15), hm(20, 15)}))
+        << "Thu 5:00 PM is 15 min after the Lab block, under the break; 7:15 PM is the next nearest";
+    EXPECT_FALSE(open[0].overlaps(open[1]) || open[0].overlaps(open[2]) || open[1].overlaps(open[2]))
+        << "distinct choices, not 7:15, 7:30 and 7:45 PM";
+
+    const auto inPlace = schedule.openTimes(alice, {lab.id, blocks[1].time}, lecture, kNow, 7 * 96);
+    EXPECT_THAT(inPlace, Not(Contains(blocks[1].time))) << "never offer the block's own time";
+
+    const Timestamp thursday1730 = makeTimestamp(2026, 11, 26, 23, 30);  // 5:30 PM local
+    const auto later = schedule.openTimes(alice, {essay.id, monday}, lecture, thursday1730, 7 * 96);
+    ASSERT_THAT(later, Not(IsEmpty()));
+    for (const auto& to : later) {
+        EXPECT_TRUE(to.day > Day::Thu || (to.day == Day::Thu && to.start >= hm(17, 30))) << "already past: " << toString(to);
+    }
+    EXPECT_THAT(schedule.openTimes(alice, {"no-such-task", monday}, lecture, kNow, 3), IsEmpty());
+}
+
 TEST_F(ChatTest, EveryToolCallGetsExactlyOneToolResult) {
     const auto essay = addTask(alice, "Essay", kNow + 2 * kDay);
     model.script = {act("", {call("a", "set_task_status", R"({"task":"T1","status":"COMPLETED"})"),

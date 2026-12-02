@@ -53,6 +53,11 @@ public:
     // Moves one block; the result must still follow every study preference.
     Outcome<std::vector<StudyBlock>> moveBlock(const std::string& studentId, const BlockMove& move,
                                                Timestamp now);
+    // Up to `count` times this week the block could move to instead, nearest to `wanted` first:
+    // the block's length, still ahead of `now`, not where it is now, and each one passing
+    // exactly the checks moveBlock makes.
+    std::vector<TimeRange> openTimes(const std::string& studentId, const BlockRef& block, const TimeRange& wanted,
+                                     Timestamp now, std::size_t count) const;
     // Removes one block. Fewer study blocks can't break a preference, so nothing is re-checked.
     Outcome<std::vector<StudyBlock>> removeBlock(const std::string& studentId, const BlockRef& block);
     void clear(const std::string& studentId);
@@ -63,6 +68,15 @@ public:
     Outcome<Dashboard> dashboard(const std::string& studentId, Timestamp now) const;
 
 private:
+    // What a moved block is checked against.
+    struct MoveRules {
+        StudyPreferences prefs;
+        std::vector<Assignment> assignments;
+        PlanningWeek week;
+    };
+    Outcome<MoveRules> moveRules(const std::string& studentId, const std::vector<StudyBlock>& blocks,
+                                 Timestamp now) const;
+
     IScheduleRepository& schedules_;
     const ISettingsRepository& settings_;
     const ITaskRepository& tasks_;

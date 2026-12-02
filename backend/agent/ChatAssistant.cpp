@@ -20,6 +20,7 @@ using Clock = std::chrono::steady_clock;
 
 constexpr std::size_t kMaxMessage = 2000;
 constexpr std::size_t kMaxHistory = 6;
+constexpr std::size_t kOpenTimes = 3;
 constexpr int kDateTableDays = 14;
 constexpr const char* kNoCourse = "none";
 constexpr const char* kUnavailable =
@@ -39,7 +40,8 @@ constexpr const char* kInstruction =
     "call a tool for it: say you can't find it, using the name they gave. If a request is ambiguous, "
     "ask instead.\n"
     "- If a tool fails, don't try the same change again. Tell the student why in plain words, using the "
-    "reason the tool gave.\n"
+    "reason the tool gave. When a refused move lists openTimes, offer the first one by day and time and ask "
+    "if you should move it there.\n"
     "- When you're done, answer in one to three short sentences (markdown lists and **bold** are fine). "
     "Mention only changes a tool result confirmed, and don't list every block.\n"
     "- The student never sees handles, so never write T1, B1 or any other handle, and don't say which "
@@ -628,7 +630,16 @@ private:
         const std::string stepTitle = title(action.value(), snap_);
         const std::size_t step = begin(ChatStep::Kind::Tool, stepTitle);
         auto applied = apply(action.value());
-        if (!applied) return fail(step, applied.error(), stepTitle);
+        if (!applied) {
+            Json::Value result = fail(step, applied.error(), stepTitle);
+            if (const auto* move = std::get_if<MoveBlock>(&action.value())) {
+                for (const auto& to : schedule_.openTimes(studentId_, {move->block.assignmentId, move->block.time},
+                                                          move->to, now_, kOpenTimes)) {
+                    result["openTimes"].append(snap_.blockTime(to));
+                }
+            }
+            return result;
+        }
         finish(step, ChatStep::State::Done, applied.value().detail);
         lines_.push_back(applied.value().summary);
         Json::Value result = applied.value().forModel;
