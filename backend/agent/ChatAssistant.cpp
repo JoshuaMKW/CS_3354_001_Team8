@@ -6,6 +6,7 @@
 #include <cctype>
 #include <cstdio>
 #include <map>
+#include <regex>
 #include <variant>
 
 #include "agent/Planning.h"
@@ -30,16 +31,19 @@ constexpr const char* kInstruction =
     "app's own checks and tells you what happened.\n"
     "- Act on a clear request without asking for confirmation. Only do what the student asks in this "
     "message.\n"
-    "- When you call tools, first write one short sentence saying what you're about to do. Call every "
-    "tool you need in the same turn when you can; they run in the order given.\n"
-    "- Refer to tasks and blocks only by their handles (T1, B1) and to courses by their codes, from the "
-    "lists below or from tool results. If the student names a task or block that isn't listed, don't "
+    "- When you call tools, first write one short sentence for the student saying what you're about to "
+    "do, such as \"I'll add your quiz, then rebuild your week.\" Call every tool you need in the same turn "
+    "when you can; they run in the order given.\n"
+    "- In tool calls, refer to tasks and blocks only by their handles (T1, B1) and to courses by their "
+    "codes, from the lists below or from tool results. If the student names a task or block that isn't listed, don't "
     "call a tool for it: say you can't find it, using the name they gave. If a request is ambiguous, "
     "ask instead.\n"
     "- If a tool fails, don't try the same change again. Tell the student why in plain words, using the "
     "reason the tool gave.\n"
     "- When you're done, answer in one to three short sentences (markdown lists and **bold** are fine). "
-    "Mention only changes a tool result confirmed.\n"
+    "Mention only changes a tool result confirmed, and don't list every block.\n"
+    "- The student never sees handles, so never write T1, B1 or any other handle, and don't say which "
+    "handle is which. Name tasks by title and blocks by day and time.\n"
     "Every time you read or write is the student's local time. Look dates up in the Dates list; don't "
     "work them out.";
 
@@ -134,6 +138,27 @@ struct ChatSnapshot {
     std::string addBlock(StudyBlock block) {
         blocks.push_back(std::move(block));
         return handle('B', blocks.size() - 1);
+    }
+
+    // The model's text with any handle it let slip ("Quiz (T3)", "B1 at 4:00 PM") taken out or
+    // named, since the student never sees handles.
+    std::string withoutHandles(const std::string& text) const {
+        static const std::regex handlePattern(R"((\s?\()?\b([TB])([0-9]+)\b(\))?)");
+        std::string out;
+        auto last = text.cbegin();
+        for (std::sregex_iterator it(text.begin(), text.end(), handlePattern), end; it != end; ++it) {
+            const auto& m = *it;
+            const std::size_t i = std::stoul(m[3].str()) - 1;
+            const bool task = m[2].str() == "T";
+            if (i >= (task ? tasks.size() : blocks.size())) continue;
+            out.append(last, m[0].first);
+            if (!(m[1].matched && m[4].matched)) {
+                out += m[1].str() + (task ? tasks[i].title : blocks[i].title + " block") + m[4].str();
+            }
+            last = m[0].second;
+        }
+        out.append(last, text.cend());
+        return out;
     }
 
     std::string courseOf(const Task& t) const {
@@ -422,7 +447,6 @@ std::string title(const ChatAction& action, ChatSnapshot& snap) {
         action);
 }
 
-// What one successful action did.
 struct Applied {
     std::string detail;    // for the step, e.g. "9 study blocks"
     std::string summary;   // past tense, for the fallback reply
@@ -485,10 +509,10 @@ public:
                 }
                 if (!tools || turn.toolCalls.empty()) {
                     finish(think, ChatStep::State::Done);
-                    reply = trim(turn.text);
+                    reply = snap_.withoutHandles(trim(turn.text));
                     break;
                 }
-                run_.steps[think].thought = trim(turn.text);
+                run_.steps[think].thought = snap_.withoutHandles(trim(turn.text));
                 finish(think, ChatStep::State::Done);
                 messages.push_back({ChatMessage::Role::Assistant, turn.text, turn.toolCalls, ""});
                 failedThisTurn_ = false;
@@ -556,7 +580,6 @@ private:
         publish();
     }
 
-    // A tool step that never ran.
     Json::Value skip(std::string title, std::string why) {
         const std::size_t step = begin(ChatStep::Kind::Tool, std::move(title));
         run_.steps[step].state = ChatStep::State::Skipped;
@@ -693,8 +716,6 @@ private:
                         snap_.addBlock(b);
                         out.forModel["blocks"].append(snap_.blockLine(snap_.blocks.size() - 1));
                     }
-                    out.forModel["warnings"] = Json::arrayValue;
-                    for (const auto& w : plan.value().warnings) out.forModel["warnings"].append(w);
                     return out;
                 },
             },

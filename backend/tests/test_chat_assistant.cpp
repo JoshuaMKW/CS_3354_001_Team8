@@ -244,6 +244,17 @@ TEST_F(ChatTest, AddsATaskInTheStudentsLocalTimeThenAnswers) {
     EXPECT_THAT(system, Not(HasSubstr("UTC")));
 }
 
+TEST_F(ChatTest, HandlesTheModelLetsSlipAreKeptFromTheStudent) {
+    const auto essay = addTask(alice, "Essay", kNow + 2 * kDay);
+    schedules.replace(alice, {{"Essay", essay.id, {Day::Mon, hm(16), hm(17)}}});
+    model.script = {act("Marking T1 done.", {call("a", "set_task_status", R"({"task":"T1","status":"COMPLETED"})")}),
+                    say("Marked Essay (T1) done. B1 at 4:00 PM stays; T9 and B12 vitamins aren't yours.")};
+
+    const auto run = send("mark the essay done");
+    EXPECT_EQ(run.steps[0].thought, "Marking Essay done.");
+    EXPECT_EQ(run.reply, "Marked Essay done. Essay block at 4:00 PM stays; T9 and B12 vitamins aren't yours.");
+}
+
 TEST_F(ChatTest, AMoveOntoClassTimeFailsAndTheModelsNextTurnEndsTheRun) {
     ASSERT_TRUE(settings.save(alice, weekdayEvenings()));
     addCourse("CS 3354", {{{Day::Thu, hm(18), hm(19, 15)}, MeetingKind::Lecture}});
