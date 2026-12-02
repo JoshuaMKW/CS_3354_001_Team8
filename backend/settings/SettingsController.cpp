@@ -1,5 +1,7 @@
 #include "settings/SettingsController.h"
 
+#include "tasks/ClassTimes.h"
+
 namespace cramberry {
 
 SettingsController::SettingsController(ISettingsRepository& settings, IScheduleRepository& schedule,
@@ -33,6 +35,14 @@ SaveResult SettingsController::saveStudyPreferences(const std::string& studentId
                                                     const StudyPreferences& prefs) {
     if (auto error = validate(prefs)) {
         return {SaveResult::Status::InvalidInput, *error, {}};
+    }
+    // Only a change to personal time is checked, so personal time saved over a class time
+    // before this rule existed doesn't stop the student changing their other settings.
+    const auto saved = settings_.find(studentId);
+    if (!saved || prefs.personalTime != saved->personalTime) {
+        if (auto clash = personalTimeClash(prefs.personalTime, courses_.listCourses(studentId))) {
+            return {SaveResult::Status::InvalidInput, *clash, {}};
+        }
     }
 
     // CheckForConflicts(): new personal time must not cover an accepted study block.

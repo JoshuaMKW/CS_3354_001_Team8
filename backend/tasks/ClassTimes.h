@@ -28,9 +28,16 @@ std::vector<ClassTime> classTimes(const std::vector<Course>& courses);
 // Why `meetings` can't be saved as the class times of course `courseId` (empty for a new
 // course), or nothing. No two of a student's class times may overlap, whatever their kind,
 // within the course or against `courses` (the student's courses; the stored copy of
-// `courseId` is skipped). Back-to-back times are fine.
+// `courseId` is skipped), and none may overlap the student's `personalTime`. Back-to-back
+// times are fine.
 std::optional<std::string> classTimeClash(const std::vector<CourseMeeting>& meetings,
                                           const std::string& courseId,
-                                          const std::vector<Course>& courses);
+                                          const std::vector<Course>& courses,
+                                          const std::vector<TimeRange>& personalTime);
+
+// Why `personalTime` can't be saved next to the class times of `courses`, or nothing.
+// Back-to-back times are fine.
+std::optional<std::string> personalTimeClash(const std::vector<TimeRange>& personalTime,
+                                             const std::vector<Course>& courses);
 
 }  // namespace cramberry

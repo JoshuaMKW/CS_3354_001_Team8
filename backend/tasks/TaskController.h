@@ -64,6 +64,7 @@ public:
 
 private:
     std::optional<Error> checkCourse(const std::string& studentId, const std::string& courseId) const;
+    std::vector<TimeRange> personalTime(const std::string& studentId) const;
 
     ITaskRepository& tasks_;
     const ISettingsRepository& settings_;

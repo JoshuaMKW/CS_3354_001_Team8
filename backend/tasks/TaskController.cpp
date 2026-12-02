@@ -51,13 +51,19 @@ std::optional<Error> TaskController::checkCourse(const std::string& studentId,
     return invalid("That course doesn't exist");
 }
 
+std::vector<TimeRange> TaskController::personalTime(const std::string& studentId) const {
+    return settings_.find(studentId).value_or(StudyPreferences{}).personalTime;
+}
+
 std::vector<Course> TaskController::listCourses(const std::string& studentId) const {
     return tasks_.listCourses(studentId);
 }
 
 Outcome<Course> TaskController::createCourse(const std::string& studentId, const CourseInput& input) {
     if (auto e = validate(input)) return invalid(*e);
-    if (auto e = classTimeClash(input.meetings, "", tasks_.listCourses(studentId))) return invalid(*e);
+    if (auto e = classTimeClash(input.meetings, "", tasks_.listCourses(studentId), personalTime(studentId))) {
+        return invalid(*e);
+    }
     Course course{crypto::newId(), studentId, input.name, input.code, input.term, input.meetings};
     tasks_.saveCourse(course);
     return course;
@@ -71,7 +77,9 @@ Outcome<Course> TaskController::updateCourse(const std::string& studentId, const
     // Only a change to the times is checked, so a course saved with overlapping times before
     // this rule existed can still be renamed.
     if (input.meetings != stored->meetings) {
-        if (auto e = classTimeClash(input.meetings, id, tasks_.listCourses(studentId))) return invalid(*e);
+        if (auto e = classTimeClash(input.meetings, id, tasks_.listCourses(studentId), personalTime(studentId))) {
+            return invalid(*e);
+        }
     }
     Course course{id, studentId, input.name, input.code, input.term, input.meetings};
     tasks_.saveCourse(course);

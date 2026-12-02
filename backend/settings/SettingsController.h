@@ -26,7 +26,7 @@ struct SaveResult {
 };
 
 // UC-15 Manage Study Preferences. Follows the JA sequence diagram:
-// validate -> GetActiveStudyItems() -> CheckForConflicts() ->
+// validate (including personal time over a class time) -> GetActiveStudyItems() -> CheckForConflicts() ->
 //   [no conflicts] save + GenerateSchedule() -> Confirmation
 //   [exception]    Show Conflict (nothing saved, nothing regenerated)
 class SettingsController {

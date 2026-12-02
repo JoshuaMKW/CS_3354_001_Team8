@@ -70,22 +70,44 @@ TEST(ClassTimeProjection, SerializesOneShapeForEveryPayload) {
 
 TEST(ClassTimeClash, EveryKindClashesWithAnotherCoursesClassTime) {
     const auto discrete = course("c2", "Discrete Math", "CS 2305", {{{Day::Mon, hm(17), hm(18)}, MeetingKind::Study}});
-    EXPECT_EQ(classTimeClash({kMonLecture}, "", {discrete}),
+    EXPECT_EQ(classTimeClash({kMonLecture}, "", {discrete}, {}),
               "Mon 4:00 PM-5:15 PM overlaps CS 2305 study time Mon 5:00 PM-6:00 PM");
     const CourseMeeting studyOnIt{{Day::Mon, hm(17, 30), hm(18)}, MeetingKind::Study};
-    EXPECT_TRUE(classTimeClash({studyOnIt}, "", {discrete}).has_value());
+    EXPECT_TRUE(classTimeClash({studyOnIt}, "", {discrete}, {}).has_value());
 }
 
 TEST(ClassTimeClash, BackToBackIsFine) {
     const CourseMeeting next{{Day::Mon, hm(17, 15), hm(18)}, MeetingKind::Lecture};
-    EXPECT_EQ(classTimeClash({kMonLecture, next}, "", {}), std::nullopt);
-    EXPECT_EQ(classTimeClash({next}, "", {course("c1", "SE", "CS 3354", {kMonLecture})}), std::nullopt);
+    EXPECT_EQ(classTimeClash({kMonLecture, next}, "", {}, {}), std::nullopt);
+    EXPECT_EQ(classTimeClash({next}, "", {course("c1", "SE", "CS 3354", {kMonLecture})}, {}), std::nullopt);
 }
 
 TEST(ClassTimeClash, TheEditedCourseIsNotComparedWithItsStoredSelf) {
     const auto stored = course("c1", "SE", "CS 3354", {kMonLecture});
     const CourseMeeting later{{Day::Mon, hm(16, 30), hm(17, 45)}, MeetingKind::Lecture};
-    EXPECT_EQ(classTimeClash({later}, "c1", {stored}), std::nullopt);
+    EXPECT_EQ(classTimeClash({later}, "c1", {stored}, {}), std::nullopt);
+}
+
+const TimeRange kTueGym{Day::Tue, hm(18), hm(19)};
+
+TEST(ClassTimeClash, AMeetingOnPersonalTimeNamesThePersonalTime) {
+    const CourseMeeting tueEvening{{Day::Tue, hm(18, 30), hm(19, 30)}, MeetingKind::Lecture};
+    EXPECT_EQ(classTimeClash({tueEvening}, "", {}, {kTueGym}),
+              "Tue 6:30 PM-7:30 PM overlaps personal time Tue 6:00 PM-7:00 PM");
+    const CourseMeeting afterGym{{Day::Tue, hm(19), hm(20)}, MeetingKind::Lecture};
+    EXPECT_EQ(classTimeClash({afterGym}, "", {}, {kTueGym}), std::nullopt);
+}
+
+TEST(PersonalTimeClash, NamesBothSides) {
+    const auto se = course("c1", "SE", "CS 3354", {{{Day::Mon, hm(10), hm(11, 15)}, MeetingKind::Lecture}});
+    EXPECT_EQ(personalTimeClash({kTueGym, {Day::Mon, hm(10, 30), hm(11, 30)}}, {se}),
+              "Personal time Mon 10:30 AM-11:30 AM overlaps CS 3354 lecture Mon 10:00 AM-11:15 AM");
+}
+
+TEST(PersonalTimeClash, BackToBackIsFine) {
+    const auto se = course("c1", "SE", "CS 3354", {{{Day::Mon, hm(10), hm(11, 15)}, MeetingKind::Lecture}});
+    EXPECT_EQ(personalTimeClash({{Day::Mon, hm(9), hm(10)}, {Day::Mon, hm(11, 15), hm(12)}}, {se}), std::nullopt);
+    EXPECT_EQ(personalTimeClash({}, {se}), std::nullopt);
 }
 
 // ---------------------------------------------------------------- JSON and validation
@@ -182,6 +204,41 @@ TEST_F(ClassTimes, StoredOverlapSurvivesARenameButNotATimeEdit) {
     EXPECT_TRUE(tasks.updateCourse(alice, "c-old", {"Software Eng.", "CS 3354", "Fall", {kMonLecture, overlapping}}).ok());
     const auto edited = tasks.updateCourse(alice, "c-old", {"Software Eng.", "CS 3354", "Fall", {kMonLecture, overlapping, kWedLecture}});
     EXPECT_EQ(edited.error().code, ErrorCode::InvalidInput);
+}
+
+TEST_F(ClassTimes, CreateOnPersonalTimeIsRejectedAndSavesNothing) {
+    StudyPreferences prefs = weekdayEvenings();
+    prefs.personalTime = {kTueGym};
+    ASSERT_TRUE(settings.save(alice, prefs));
+    const CourseMeeting onGym{{Day::Tue, hm(18, 30), hm(19, 30)}, MeetingKind::Lecture};
+    const auto created = tasks.createCourse(alice, {"Software Engineering", "CS 3354", "", {onGym}});
+    ASSERT_FALSE(created.ok());
+    EXPECT_EQ(created.error().code, ErrorCode::InvalidInput);
+    EXPECT_EQ(created.error().message, "Tue 6:30 PM-7:30 PM overlaps personal time Tue 6:00 PM-7:00 PM");
+    EXPECT_THAT(tasks.listCourses(alice), IsEmpty());
+
+    const CourseMeeting afterGym{{Day::Tue, hm(19), hm(20)}, MeetingKind::Lecture};
+    EXPECT_TRUE(tasks.createCourse(alice, {"Software Engineering", "CS 3354", "", {afterGym}}).ok());
+}
+
+TEST_F(ClassTimes, UpdateOntoPersonalTimeIsRejectedAndKeepsTheStoredTimes) {
+    StudyPreferences prefs = weekdayEvenings();
+    prefs.personalTime = {kTueGym};
+    ASSERT_TRUE(settings.save(alice, prefs));
+    const auto course = addCourse(alice, {kMonLecture});
+    const CourseMeeting onGym{{Day::Tue, hm(17), hm(18, 15)}, MeetingKind::Study};
+    const auto updated = tasks.updateCourse(alice, course.id, {course.name, course.code, course.term, {kMonLecture, onGym}});
+    ASSERT_FALSE(updated.ok());
+    EXPECT_EQ(updated.error().code, ErrorCode::InvalidInput);
+    EXPECT_EQ(updated.error().message, "Tue 5:00 PM-6:15 PM overlaps personal time Tue 6:00 PM-7:00 PM");
+    EXPECT_THAT(taskRepo.findCourse(alice, course.id)->meetings, ElementsAre(kMonLecture));
+}
+
+TEST_F(ClassTimes, OtherStudentsPersonalTimeNeverClashes) {
+    StudyPreferences prefs = weekdayEvenings();
+    prefs.personalTime = {kMonLecture.time};
+    ASSERT_TRUE(settings.save(bob, prefs));
+    EXPECT_TRUE(tasks.createCourse(alice, {"Software Engineering", "CS 3354", "", {kMonLecture}}).ok());
 }
 
 TEST_F(ClassTimes, OtherStudentsClassTimesNeverClash) {

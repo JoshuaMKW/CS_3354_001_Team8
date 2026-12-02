@@ -223,7 +223,7 @@ Permanently deletes the account and everything that belongs to it, in one transa
 
 Class times are blocked time for planning. Generation, the AI answer check and [moving a block](#patch-apischeduleblocks) treat every course's meetings as personal time, so no study block is ever placed over them. They are not copied into the saved preferences, and `GET /api/settings/preferences` doesn't include them.
 
-No two of a student's class times may overlap, whatever their kind, within one course or across courses. Back-to-back times are fine. Creating a course always checks this. Updating a course checks it only when `meetings` changes, so a course saved with overlapping times before this rule existed can still be renamed.
+No two of a student's class times may overlap, whatever their kind, within one course or across courses, and no class time may overlap the student's saved [personal time](#study-preferences). Back-to-back times are fine. Creating a course always checks this. Updating a course checks it only when `meetings` changes, so a course saved with overlapping times before this rule existed can still be renamed.
 
 <a id="class-time"></a>**ClassTime.** Calendars get class times already labelled, in a `classes` list on [`GET /api/schedule`](#get-apischedule), [`GET /api/dashboard`](#get-apidashboard) and [`GET /api/schedule/shared-with-me/{shareId}`](#get-apischeduleshared-with-meshareid), sorted by day and then start:
 
@@ -247,7 +247,7 @@ Body: `{"name"?: string, "code"?: string, "term"?: string, "meetings"?: [ …mee
 
 **201 Created**: the Course object.
 
-**Errors:** `400`, e.g. `"Class time must end after it starts"`, `"meetings: kind must be lecture or study"`, `"meetings: day must be one of Mon, Tue, Wed, Thu, Fri, Sat, Sun"`, `"Mon 4:00 PM-5:15 PM overlaps another class time in this course (Mon 5:00 PM-6:00 PM)"` or `"Mon 5:00 PM-6:00 PM overlaps CS 3354 lecture Mon 4:00 PM-5:15 PM"`.
+**Errors:** `400`, e.g. `"Class time must end after it starts"`, `"meetings: kind must be lecture or study"`, `"meetings: day must be one of Mon, Tue, Wed, Thu, Fri, Sat, Sun"`, `"Mon 4:00 PM-5:15 PM overlaps another class time in this course (Mon 5:00 PM-6:00 PM)"`, `"Mon 5:00 PM-6:00 PM overlaps CS 3354 lecture Mon 4:00 PM-5:15 PM"` or `"Tue 6:30 PM-7:30 PM overlaps personal time Tue 6:00 PM-7:00 PM"`. Nothing is saved.
 
 ### `PATCH /api/courses/{id}`
 
@@ -435,6 +435,7 @@ Body: a Preferences object. Missing fields take the defaults above.
 - Break can't be negative or longer than the session.
 - Most study per day must be between 1 minute and 24 hours.
 - Every range must end after it starts.
+- Personal time can't overlap a class time of one of the student's [courses](#courses), e.g. `"Personal time Mon 10:30 AM-11:30 AM overlaps CS 3354 lecture Mon 10:00 AM-11:15 AM"`. Back-to-back times are fine. This is checked only when `personalTime` differs from the saved preferences, so personal time saved over a class time before this rule existed doesn't stop other changes. Nothing is saved.
 
 **200 OK**
 

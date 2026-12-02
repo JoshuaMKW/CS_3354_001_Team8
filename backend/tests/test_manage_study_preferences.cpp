@@ -77,6 +77,58 @@ TEST_F(ManageStudyPreferences, TC_15_01_SaveValidStudyPreferences) {
     EXPECT_EQ(regenerator.calls, std::vector<std::string>{kStudent});
 }
 
+// Class times are blocked time too, so personal time over one is refused with both named.
+TEST_F(ManageStudyPreferences, PersonalTimeOnAClassTimeIsRejectedAndNothingSaved) {
+    courses.saveCourse({"c1", kStudent, "Software Engineering", "CS 3354", "",
+                        {{{Day::Mon, hm(10), hm(11, 15)}, MeetingKind::Lecture}}});
+    const StudyPreferences before = settings.rows.at(kStudent);
+    StudyPreferences prefs = defaultPreferences();
+    prefs.personalTime = {{Day::Mon, hm(10, 30), hm(11, 30)}};
+
+    const SaveResult result = controller.saveStudyPreferences(kStudent, prefs);
+
+    EXPECT_EQ(result.status, SaveResult::Status::InvalidInput);
+    EXPECT_EQ(result.message,
+              "Personal time Mon 10:30 AM-11:30 AM overlaps CS 3354 lecture Mon 10:00 AM-11:15 AM");
+    EXPECT_EQ(settings.writes, 0);
+    EXPECT_EQ(settings.rows.at(kStudent), before);
+    EXPECT_THAT(regenerator.calls, IsEmpty());
+}
+
+TEST_F(ManageStudyPreferences, PersonalTimeBesideAClassTimeSaves) {
+    courses.saveCourse({"c1", kStudent, "Software Engineering", "CS 3354", "",
+                        {{{Day::Mon, hm(10), hm(11, 15)}, MeetingKind::Lecture}}});
+    StudyPreferences prefs = defaultPreferences();
+    prefs.personalTime = {{Day::Mon, hm(11, 15), hm(12)}, {Day::Tue, hm(18), hm(19)}};
+
+    EXPECT_EQ(controller.saveStudyPreferences(kStudent, prefs).status, SaveResult::Status::Saved);
+    EXPECT_EQ(settings.rows.at(kStudent), prefs);
+    EXPECT_EQ(regenerator.calls, std::vector<std::string>{kStudent});
+}
+
+TEST_F(ManageStudyPreferences, AnotherStudentsClassTimeDoesNotBlockPersonalTime) {
+    courses.saveCourse({"c1", kOtherStudent, "Software Engineering", "CS 3354", "",
+                        {{{Day::Mon, hm(10), hm(11, 15)}, MeetingKind::Lecture}}});
+    StudyPreferences prefs = defaultPreferences();
+    prefs.personalTime = {{Day::Mon, hm(10, 30), hm(11, 30)}};
+
+    EXPECT_EQ(controller.saveStudyPreferences(kStudent, prefs).status, SaveResult::Status::Saved);
+}
+
+// Personal time saved over a class time before this rule existed doesn't stop the student
+// changing their other settings; changing the personal time asks them to fix the overlap.
+TEST_F(ManageStudyPreferences, StoredOverlapSurvivesOtherEditsButNotAPersonalTimeEdit) {
+    courses.saveCourse({"c1", kStudent, "Software Engineering", "CS 3354", "",
+                        {{{Day::Mon, hm(10), hm(11, 15)}, MeetingKind::Lecture}}});
+    settings.rows[kStudent].personalTime = {{Day::Mon, hm(10, 30), hm(11, 30)}};
+    StudyPreferences prefs = settings.rows.at(kStudent);
+    prefs.sessionMinutes = 45;
+    EXPECT_EQ(controller.saveStudyPreferences(kStudent, prefs).status, SaveResult::Status::Saved);
+
+    prefs.personalTime.push_back({Day::Sun, hm(18), hm(19)});
+    EXPECT_EQ(controller.saveStudyPreferences(kStudent, prefs).status, SaveResult::Status::InvalidInput);
+}
+
 // TC-15-02 | Personal Time Conflict (Alternative Flow)
 // Sequence diagram: CheckForConflicts() -> [exception] Show Conflict.
 TEST_F(ManageStudyPreferences, TC_15_02_PersonalTimeConflictIsFlaggedNotOverwritten) {
