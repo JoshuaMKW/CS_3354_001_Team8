@@ -502,7 +502,7 @@ Body (optional): `{"day": "Wed"}`. When `day` is given, only that day's study ho
 
 Ask the AI assistant about your tasks and schedule, or ask it to change them. The assistant sees the student's current and recent tasks, this week's study blocks and a 14-day date table, all in the student's local time. It works in rounds: each round is one model call, which may call tools; the server runs each tool through the same controllers and checks as the Tasks and Schedule pages, sends the result back to the model, and the model either calls more tools or answers.
 
-Body: `{"message": "I have a CS 3354 quiz Friday at 10am, about 2h prep. Add it and replan my week", "history": [{"role": "user", "text": "…"}, {"role": "assistant", "text": "…"}]}`. The message must be 1–2000 characters. `history` is optional; only the last 6 entries are used, each cut to 2000 characters.
+Body: `{"message": "I have a CS 3354 quiz Friday at 10am, about 2h prep. Add it and replan my week", "history": [{"role": "user", "text": "…"}, {"role": "assistant", "text": "…"}]}`. The message must be 1–2000 characters. `history` is optional; only the last 6 entries are used, each cut to 2000 characters, and the model gets them as earlier turns of the conversation.
 
 **202 Accepted**: the run has started on a worker thread. Poll it with `GET /api/agent/chat/runs/{runId}`.
 

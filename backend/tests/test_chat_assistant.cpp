@@ -502,19 +502,51 @@ TEST_F(ChatTest, WithoutToolSupportItOnlyAnswers) {
     EXPECT_EQ(run.reply, "Your essay is due Wednesday.");
 }
 
-TEST_F(ChatTest, KeepsTheLastSixHistoryEntriesInThePrompt) {
+// Every message after the system prompt, as (role, text).
+std::vector<std::pair<ChatMessage::Role, std::string>> turns(const std::vector<ChatMessage>& messages) {
+    std::vector<std::pair<ChatMessage::Role, std::string>> out;
+    for (std::size_t i = 1; i < messages.size(); ++i) out.emplace_back(messages[i].role, messages[i].text);
+    return out;
+}
+
+// In the system prompt, the model read earlier turns as a transcript about "the student" and
+// sometimes answered "Yes, do that." with its own third-person deliberation.
+TEST_F(ChatTest, EarlierTurnsReachTheModelAsTheConversationItself) {
+    using Role = ChatMessage::Role;
+    const std::vector<ChatHistoryEntry> history = {
+        {ChatHistoryEntry::Role::Student, "Move my essay block to Thursday at 6 PM"},
+        {ChatHistoryEntry::Role::Assistant, "That's your CS 3354 lecture. Want me to move it to Thursday at 5:00 PM?"}};
+    send("Yes, do that.", history);
+
+    using ::testing::Pair;
+    ASSERT_THAT(model.seen, SizeIs(1));
+    const auto& messages = model.seen[0];
+    ASSERT_THAT(messages, SizeIs(4));
+    EXPECT_EQ(messages[0].role, Role::System);
+    EXPECT_THAT(turns(messages),
+                ElementsAre(Pair(Role::User, "Move my essay block to Thursday at 6 PM"),
+                            Pair(Role::Assistant, "That's your CS 3354 lecture. Want me to move it to Thursday at 5:00 PM?"),
+                            Pair(Role::User, "Yes, do that.")));
+    EXPECT_THAT(messages[0].text, Not(HasSubstr("Move my essay block")));
+    EXPECT_THAT(messages[0].text, Not(HasSubstr("5:00 PM?")));
+}
+
+TEST_F(ChatTest, OnlyTheLastSixHistoryEntriesAreSentEachCutTo2000Characters) {
+    using Role = ChatMessage::Role;
     std::vector<ChatHistoryEntry> history;
     for (const char* word : {"alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf"}) {
         history.push_back({ChatHistoryEntry::Role::Student, word});
     }
     history.push_back({ChatHistoryEntry::Role::Assistant, std::string(3000, 'x')});
     send("actually make it Thursday", history);
-    const std::string& system = model.seen[0][0].text;
-    EXPECT_THAT(system, Not(HasSubstr("bravo")));
-    EXPECT_THAT(system, HasSubstr("Student: charlie"));
-    EXPECT_THAT(system, HasSubstr("Cramberry: " + std::string(2000, 'x') + "\n"));
-    EXPECT_THAT(system, Not(HasSubstr(std::string(2001, 'x'))));
-    EXPECT_EQ(model.seen[0][1].text, "actually make it Thursday");
+
+    using ::testing::Pair;
+    const auto& messages = model.seen[0];
+    EXPECT_THAT(turns(messages),
+                ElementsAre(Pair(Role::User, "charlie"), Pair(Role::User, "delta"), Pair(Role::User, "echo"),
+                            Pair(Role::User, "foxtrot"), Pair(Role::User, "golf"),
+                            Pair(Role::Assistant, std::string(2000, 'x')),
+                            Pair(Role::User, "actually make it Thursday")));
 }
 
 TEST_F(ChatTest, ChecksTheMessageAndTheAccount) {

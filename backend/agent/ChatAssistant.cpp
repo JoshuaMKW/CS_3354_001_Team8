@@ -488,10 +488,14 @@ public:
             const bool tools = model_.supportsTools();
             std::vector<ChatMessage> messages = {
                 {ChatMessage::Role::System,
-                 std::string(tools ? kInstruction : kReadOnlyInstruction) + "\n\n" + snap_.contextText() +
-                     historyText(history),
-                 {}, ""},
-                {ChatMessage::Role::User, message, {}, ""}};
+                 std::string(tools ? kInstruction : kReadOnlyInstruction) + "\n\n" + snap_.contextText(), {}, ""}};
+            const std::size_t first = history.size() > kMaxHistory ? history.size() - kMaxHistory : 0;
+            for (std::size_t i = first; i < history.size(); ++i) {
+                const bool student = history[i].role == ChatHistoryEntry::Role::Student;
+                messages.push_back({student ? ChatMessage::Role::User : ChatMessage::Role::Assistant,
+                                    cut(history[i].text, kMaxMessage), {}, ""});
+            }
+            messages.push_back({ChatMessage::Role::User, message, {}, ""});
 
             for (int round = 1; round <= limits_.maxRounds && !stopped_; ++round) {
                 if (round > 1) {
@@ -539,19 +543,6 @@ public:
     }
 
 private:
-    static std::string historyText(const std::vector<ChatHistoryEntry>& history) {
-        if (history.empty()) return "";
-        const std::size_t first = history.size() > kMaxHistory ? history.size() - kMaxHistory : 0;
-        std::string text = "\nRecent conversation, oldest first (the lists above are current; use this only to "
-                           "understand follow-ups):\n";
-        for (std::size_t i = first; i < history.size(); ++i) {
-            const auto& entry = history[i];
-            text += (entry.role == ChatHistoryEntry::Role::Student ? "Student: " : "Cramberry: ") +
-                    cut(entry.text, kMaxMessage) + "\n";
-        }
-        return text;
-    }
-
     bool wrote() const { return run_.tasksTouched || run_.scheduleTouched; }
 
     void publish() {
