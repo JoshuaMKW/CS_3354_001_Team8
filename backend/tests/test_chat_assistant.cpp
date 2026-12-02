@@ -255,6 +255,23 @@ TEST_F(ChatTest, HandlesTheModelLetsSlipAreKeptFromTheStudent) {
     EXPECT_EQ(run.reply, "Marked Essay done. Essay block at 4:00 PM stays; T9 and B12 vitamins aren't yours.");
 }
 
+// Not knowing, the model told the student "you may want to rebuild your week" after a run that
+// had already queued the rebuild.
+TEST_F(ChatTest, MarkingATaskDoneTellsTheModelTheWeekIsRebuiltInTheBackground) {
+    const auto essay = addTask(alice, "Essay", kNow + 2 * kDay);
+    model.script = {act("", {call("a", "set_task_status", R"({"task":"T1","status":"COMPLETED"})")}), say("Done.")};
+    const auto done = send("mark the essay done");
+    EXPECT_EQ(done.replanTicket, 1u);
+    EXPECT_THAT(model.toolResults(1)[0].second["result"].asString(), HasSubstr("rebuilds this week's plan in the background"));
+
+    model.seen.clear();
+    model.script = {act("", {call("b", "set_task_status", R"({"task":"T1","status":"COMPLETED"})")}), say("Done.")};
+    const auto again = send("mark the essay done");
+    EXPECT_FALSE(again.replanTicket) << "already done, so the plan's inputs didn't change";
+    EXPECT_THAT(model.toolResults(1)[0].second["result"].asString(), Not(HasSubstr("background")));
+    EXPECT_EQ(statusOf(essay), TaskStatus::Completed);
+}
+
 TEST_F(ChatTest, AMoveOntoClassTimeFailsAndTheModelsNextTurnEndsTheRun) {
     ASSERT_TRUE(settings.save(alice, weekdayEvenings()));
     addCourse("CS 3354", {{{Day::Thu, hm(18), hm(19, 15)}, MeetingKind::Lecture}});

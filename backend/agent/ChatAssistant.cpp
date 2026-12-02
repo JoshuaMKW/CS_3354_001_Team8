@@ -670,12 +670,19 @@ private:
                     auto updated = tasks_.setStatus(studentId_, task.id, a.to, now_);
                     if (!updated) return updated.error();
                     run_.tasksTouched = true;
-                    planInputsChanged_ |= updated.value().changesPlanFrom(task);
+                    const bool changesPlan = updated.value().changesPlanFrom(task);
+                    planInputsChanged_ |= changesPlan;
                     task = updated.value();
                     Applied out;
                     out.detail = "Now " + statusWords(a.to);
                     out.summary = "Marked **" + task.title + "** " + statusWords(a.to);
                     out.forModel["result"] = a.handle + " " + task.title + " is now " + toString(a.to);
+                    if (changesPlan && onTasksChanged_ && !replanned_ && !blockChanged_) {
+                        out.forModel["result"] =
+                            out.forModel["result"].asString() +
+                            ". Unless you rebuild it or move a block in this request, the app rebuilds this week's "
+                            "plan in the background afterwards, so don't tell the student to rebuild it.";
+                    }
                     return out;
                 },
                 [&](const MoveBlock& a) -> Outcome<Applied> {

@@ -515,7 +515,7 @@ Body: `{"message": "I have a CS 3354 quiz Friday at 10am, about 2h prep. Add it 
 | Tool | What it does | Runs through |
 | :--- | :--- | :--- |
 | `create_task` | Adds a task. The due date and time are the student's local time; the server converts them to UTC. | `TaskController::createTask` |
-| `set_task_status` | Marks a task not started, in progress or completed. | `TaskController::setStatus` |
+| `set_task_status` | Marks a task not started, in progress or completed. When the change will queue a background re-plan, the result says so. | `TaskController::setStatus` |
 | `move_block` | Moves a study block to a new day and start time; it keeps its length. When the move is refused, the result also lists up to 3 `openTimes`: non-overlapping times of the same length, nearest the requested one, that pass the same checks. | `ScheduleController::moveBlock`, `ScheduleController::openTimes` (study preferences and class times are checked) |
 | `remove_block` | Deletes a study block. | `ScheduleController::removeBlock` |
 | `replan_week` | Rebuilds this week's plan, at most once per run. | `POST /api/agent/generate`'s planner |
