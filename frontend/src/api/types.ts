@@ -190,6 +190,56 @@ export interface ChatResponse {
   reply: string;
 }
 
+/** One earlier turn sent with a chat message so the assistant can follow up. */
+export interface ChatTurn {
+  role: 'user' | 'assistant';
+  text: string;
+}
+
+export interface ChatRequest {
+  /** 1-2000 characters. */
+  message: string;
+  /** The server keeps the last 6. */
+  history?: ChatTurn[];
+}
+
+/** 202 from POST /api/agent/chat: the run started on the server. */
+export interface ChatStart {
+  runId: string;
+}
+
+/** A step changes state at most once: running, then done, failed or skipped. */
+export type ChatStepState = 'running' | 'done' | 'failed' | 'skipped';
+
+/** One entry in a run's timeline, written by the server as the step starts and finishes. */
+export interface ChatStep {
+  /** 1, 2, 3... in order. */
+  id: number;
+  /** think = one model call; tool = one action on tasks or the schedule. */
+  kind: 'think' | 'tool';
+  title: string;
+  state: ChatStepState;
+  /** think steps: the model's own short note that came with its actions. */
+  thought?: string;
+  /** done: short outcome; failed: the error message. */
+  detail?: string;
+  /** failed: the error details. */
+  details?: string[];
+  /** Wall time once finished. */
+  ms?: number;
+}
+
+/** GET /api/agent/chat/runs/{runId}. Steps are append-only. */
+export interface ChatRun {
+  status: 'running' | 'done' | 'failed';
+  steps: ChatStep[];
+  /** Set once status is not running (markdown-lite). */
+  reply: string | null;
+  touched: { tasks: boolean; schedule: boolean };
+  /** Background re-plan this run queued (poll GET /api/agent/replans/{ticket}). */
+  replanTicket: number | null;
+}
+
 /** How the background re-plan a task change queued turned out (GET /api/agent/replans/{ticket}). */
 export type ReplanState = 'pending' | 'done' | 'skipped' | 'failed' | 'unknown';
 export interface ReplanStatus {

@@ -8,7 +8,10 @@ import type {
   AuthResponse,
   Block,
   BlocksResponse,
+  ChatRequest,
   ChatResponse,
+  ChatRun,
+  ChatStart,
   Course,
   CourseInput,
   CreateTaskRequest,
@@ -253,6 +256,11 @@ export const savePreferences = (body: Preferences) =>
 export const generateSchedule = (day?: Day) =>
   request<GenerateResponse>('POST', '/api/agent/generate', day ? { body: { day } } : {});
 export const chat = (message: string) => request<ChatResponse>('POST', '/api/agent/chat', { body: { message } });
+/** Starts an assistant run (202). 400: bad message; 503: no AI key configured. */
+export const startChat = (body: ChatRequest) => request<ChatStart>('POST', '/api/agent/chat', { body });
+/** The run's latest snapshot. 404 once it expired (15 min after finishing) or isn't yours. */
+export const getChatRun = (runId: string) =>
+  request<ChatRun>('GET', `/api/agent/chat/runs/${encodeURIComponent(runId)}`);
 export const listAgentRuns = () => request<AgentRun[]>('GET', '/api/agent/runs');
 export const getReplan = (ticket: number) => request<ReplanStatus>('GET', `/api/agent/replans/${ticket}`);
 
